@@ -7,8 +7,10 @@ Shader "JulyGF/URP/MatCap Glass"
         _AlphaMap("Opacity Mask (R × A)", 2D) = "white" {}
         [Normal] _NormalMap("Normal Map", 2D) = "bump" {}
         _NormalScale("Normal Scale", Range(0, 2)) = 0
+        _RoughnessMap("Mix Map M (A: MatCap Mask)", 2D) = "white" {}
         _Matcap("MatCap", 2D) = "black" {}
         _MatcapScale("MatCap Strength", Range(0, 5)) = 1
+        _MatcapMaskStrength("MatCap Mask Strength", Range(0, 2)) = 1
         _MatcapTint("MatCap Tint", Color) = (1, 1, 1, 1)
         _MatcapDarkRetention("Dark Reflection Retention", Range(0, 1)) = 1
         _ReflectionOpacity("Reflection Opacity", Range(0, 1)) = 1
@@ -40,18 +42,21 @@ Shader "JulyGF/URP/MatCap Glass"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_AlphaMap); SAMPLER(sampler_AlphaMap);
             TEXTURE2D(_NormalMap); SAMPLER(sampler_NormalMap);
+            TEXTURE2D(_RoughnessMap); SAMPLER(sampler_RoughnessMap);
             TEXTURE2D(_Matcap); SAMPLER(sampler_Matcap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 float4 _AlphaMap_ST;
                 float4 _NormalMap_ST;
+                float4 _RoughnessMap_ST;
                 float4 _Matcap_ST;
                 half4 _BaseColor;
                 half4 _MatcapTint;
                 half4 _RimColor;
                 half _NormalScale;
                 half _MatcapScale;
+                half _MatcapMaskStrength;
                 half _MatcapDarkRetention;
                 half _ReflectionOpacity;
                 half _RimStrength;
@@ -110,6 +115,8 @@ Shader "JulyGF/URP/MatCap Glass"
                 half3 reflection = SAMPLE_TEXTURE2D(_Matcap, sampler_Matcap, matcapUV).rgb;
                 reflection *= _MatcapTint.rgb * _MatcapScale;
                 reflection *= JulyMatCapLightAttenuation(facingLight, _MatcapDarkRetention);
+                half mask = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_RoughnessMap, TRANSFORM_TEX(input.uv, _RoughnessMap)).a;
+                reflection *= JulyMatCapMaskCoverage(mask, _MatcapMaskStrength);
 
                 half2 opacityMask = SAMPLE_TEXTURE2D(_AlphaMap, sampler_AlphaMap, TRANSFORM_TEX(input.uv, _AlphaMap)).ra;
                 half baseOpacity = albedo.a * opacityMask.x * opacityMask.y;
@@ -127,4 +134,5 @@ Shader "JulyGF/URP/MatCap Glass"
             ENDHLSL
         }
     }
+    CustomEditor "July.Rendering.URP.Editor.MatCapGlassShaderGUI"
 }

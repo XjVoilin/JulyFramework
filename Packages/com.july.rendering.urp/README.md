@@ -154,7 +154,7 @@ PNG尺寸沿用输入底图，保留其导入后采样颜色RGB，Alpha写入原
 
 ### MatCap 玻璃 Shader
 
-项目可以为材质选择 `JulyGF/URP/MatCap Glass`。底色的 Alpha 与透明遮罩的 R、A 相乘，得到基础透明度。`Reflection Opacity` 决定反光对透明度的贡献，设为 0 时仍可通过 `MatCap Strength` 控制反光。`MatCap Tint` 和暗面反光保留率都写在材质上。双层玻璃可使用两个材质，分别设置 `Cull Mode` 和材质的渲染队列。
+项目可以为材质选择 `JulyGF/URP/MatCap Glass`。底色的 Alpha 与透明遮罩的 R、A 相乘，得到基础透明度。混合贴图 M（`_RoughnessMap`）的 A 通道按模型 UV 遮罩 MatCap 反光及其对不透明度的贡献。黑色去掉反光，白色保留，空槽按白色处理。`Reflection Opacity` 决定反光对透明度的贡献，设为 0 时仍可通过 `MatCap Strength` 控制反光。`MatCap Tint` 和暗面反光保留率都写在材质上。双层玻璃可使用两个材质，分别设置 `Cull Mode` 和材质的渲染队列。
 
 已有项目 Shader 可引用 `Runtime/Shaders/Includes/Glass.hlsl` 的 `JulyGlassOpacity(baseOpacity, reflection, reflectionOpacity)`。函数接收已遮罩的基础透明度和已处理的反光 RGB，返回最终 Alpha。Shader 负责贴图采样、照明和混合设置。G022 的两层玻璃使用该成品 Shader，制作面板通过常规材质字段对其预览和应用 MatCap。
 

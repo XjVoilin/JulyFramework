@@ -12,6 +12,11 @@ float2 JulyMatCapUV(float3 normalWS)
     return viewXY * 0.5 + 0.5;
 }
 
+float JulyMatCapMaskCoverage(float alpha, float strength)
+{
+    return saturate(alpha + (1.0 - alpha) * (1.0 - strength));
+}
+
 // Both inputs are in [0, 1]. The caller supplies the lighting model's light amount.
 float JulyMatCapLightAttenuation(float lightAmount, float darkRetention)
 {
