@@ -5,9 +5,7 @@
                        "July.Logging",
                        "July.Arch",
                        "UniTask",
-                       "UnityEngine.UI",
-                       "WxWasmSDKRuntime",
-                       "TTLitJson"
+                       "UnityEngine.UI"
                    ],
     "includePlatforms":  [
 
