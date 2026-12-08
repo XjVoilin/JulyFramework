@@ -49,6 +49,12 @@ namespace July.Bootstrap.Tests
                 var pipeline2 = new LaunchPipeline();
                 Bootstrap.Configure(pipeline2, config, new RegistrarStepsTests.TestView());
                 Assert.That(pipeline2.Count, Is.EqualTo(9));
+
+                // 4-arg BootstrapOptions overload also works cleanly for embedded mode without AOT assembly list.
+                var pipeline3 = new LaunchPipeline();
+                Bootstrap.Configure(pipeline3, config, new RegistrarStepsTests.TestView(),
+                    new BootstrapOptions { PlatformAdapter = new DefaultPlatformAdapter(5) });
+                Assert.That(pipeline3.Count, Is.EqualTo(9));
             }
             finally { arch.Shutdown(); }
         }
@@ -65,6 +71,11 @@ namespace July.Bootstrap.Tests
 
                 Assert.Throws<ArgumentNullException>(() =>
                     Bootstrap.Configure(pipeline, config, new RegistrarStepsTests.TestView(), generatedAotAssemblies: null));
+                Assert.That(pipeline.Count, Is.Zero);
+
+                // Calling the 4-arg BootstrapOptions overload in non-embedded mode fails fast because AOT assemblies are required.
+                Assert.Throws<ArgumentNullException>(() =>
+                    Bootstrap.Configure(pipeline, config, new RegistrarStepsTests.TestView(), new BootstrapOptions()));
                 Assert.That(pipeline.Count, Is.Zero);
             }
             finally { arch.Shutdown(); }

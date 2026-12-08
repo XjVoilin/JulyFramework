@@ -15,6 +15,10 @@ namespace July.Bootstrap
             => Configure(pipeline, config, view, Array.Empty<string>(), options: null);
 
         public static void Configure(LaunchPipeline pipeline, BootstrapConfig config, IBootstrapView view,
+            BootstrapOptions options)
+            => Configure(pipeline, config, view, generatedAotAssemblies: null, options: options);
+
+        public static void Configure(LaunchPipeline pipeline, BootstrapConfig config, IBootstrapView view,
             IReadOnlyList<string> generatedAotAssemblies, BootstrapOptions options = null)
         {
             if (pipeline == null) throw new ArgumentNullException(nameof(pipeline));
