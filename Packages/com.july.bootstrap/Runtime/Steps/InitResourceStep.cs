@@ -31,6 +31,9 @@ namespace July.Bootstrap
 #elif UNITY_WEBGL && JULYGF_DY_MINIGAME
             if (options.PlayMode == EPlayMode.WebPlayMode)
                 options.CreateInitializeParameters = _ => TikTokYooAssetFileSystem.CreateInitializeParameters(remoteUrl);
+#elif UNITY_WEBGL
+            if (options.PlayMode == EPlayMode.WebPlayMode)
+                options.CreateInitializeParameters = _ => CreateWebServerInitializeParameters();
 #endif
             var arch = July.Arch.ArchContext.Current;
             arch.RegisterSystem(new YooAssetResourceSystem(options));
@@ -41,15 +44,37 @@ namespace July.Bootstrap
             return true;
         }
 
+        internal static InitializeParameters CreateWebServerInitializeParameters()
+            => new WebPlayModeParameters
+            {
+                WebServerFileSystemParameters = FileSystemParameters.CreateDefaultWebServerFileSystemParameters()
+            };
+
         private static EPlayMode ResolvePlayMode(EPlayMode configured)
         {
 #if UNITY_EDITOR
-            return configured;
-#elif JULYGF_WX_MINIGAME || JULYGF_DY_MINIGAME
-            return EPlayMode.WebPlayMode;
+            const bool isEditor = true;
 #else
-            return configured == EPlayMode.EditorSimulateMode ? EPlayMode.OfflinePlayMode : configured;
+            const bool isEditor = false;
 #endif
+#if JULYGF_WX_MINIGAME || JULYGF_DY_MINIGAME
+            const bool isMiniGame = true;
+#else
+            const bool isMiniGame = false;
+#endif
+#if UNITY_WEBGL
+            const bool isWebGL = true;
+#else
+            const bool isWebGL = false;
+#endif
+            return ResolvePlayMode(configured, isEditor, isMiniGame, isWebGL);
+        }
+
+        internal static EPlayMode ResolvePlayMode(EPlayMode configured, bool isEditor, bool isMiniGame, bool isWebGL)
+        {
+            if (isEditor) return configured;
+            if (isMiniGame || isWebGL) return EPlayMode.WebPlayMode;
+            return configured == EPlayMode.EditorSimulateMode ? EPlayMode.OfflinePlayMode : configured;
         }
     }
 }

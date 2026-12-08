@@ -23,15 +23,17 @@ namespace July.Bootstrap
             ct.ThrowIfCancellationRequested();
             var config = _config;
 #if JULYGF_DY_MINIGAME && !JULYGF_WX_MINIGAME
-            const string platform = "TikTok";
+            const string platform = PlatformKeys.TikTok;
+#elif UNITY_WEBGL && !UNITY_EDITOR && !JULYGF_WX_MINIGAME
+            const string platform = PlatformKeys.Web;
 #else
-            const string platform = "WeChat";
+            const string platform = PlatformKeys.WeChat;
 #endif
             var snapshot = new ReleaseConfigSnapshot(config.Environment, config.CdnBaseUrl, config.ConfigServerUrls.Get, platform);
 #if UNITY_EDITOR
-            var remote = _playMode == EPlayMode.HostPlayMode || _playMode == EPlayMode.WebPlayMode;
+            var remote = ShouldFetchRemote(config.UseLocalConfig, _playMode, isEditor: true);
 #else
-            var remote = true;
+            var remote = ShouldFetchRemote(config.UseLocalConfig, _playMode, isEditor: false);
 #endif
             if (remote && !snapshot.TryApplyCached(WebGLConfigCache.GetCachedJson()))
             {
@@ -50,6 +52,12 @@ namespace July.Bootstrap
             July.Arch.ArchContext.Current.GetStore<LaunchStore>().SetResult(result);
             JLogger.InitLogChannels(_logChannels);
             return true;
+        }
+
+        internal static bool ShouldFetchRemote(bool useLocalConfig, EPlayMode playMode, bool isEditor)
+        {
+            if (useLocalConfig) return false;
+            return !isEditor || playMode == EPlayMode.HostPlayMode || playMode == EPlayMode.WebPlayMode;
         }
     }
 }

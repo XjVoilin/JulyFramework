@@ -17,7 +17,6 @@
     "UniTask",
     "HybridCLR.Runtime",
     "July.Analytics",
-    "July.Analytics.ThinkingData",
     "July.Persistence",
     "July.UI",
     "YooAsset"

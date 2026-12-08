@@ -1,0 +1,21 @@
+{
+  "name": "July.Bootstrap.ThinkingData",
+  "rootNamespace": "July.Bootstrap",
+  "references": [
+    "July.Bootstrap",
+    "July.Analytics",
+    "July.Analytics.ThinkingData",
+    "July.Release.Runtime"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "JULYGF_ANALYTICS_THINKINGDATA"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.july.analytics.thinkingdata",
+      "expression": "",
+      "define": "JULYGF_ANALYTICS_THINKINGDATA"
+    }
+  ]
+}

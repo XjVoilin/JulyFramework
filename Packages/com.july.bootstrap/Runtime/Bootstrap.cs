@@ -11,8 +11,11 @@ namespace July.Bootstrap
     /// <summary>配置完整的标准启动流水线，并封闭步骤列表。</summary>
     public static class Bootstrap
     {
+        public static void Configure(LaunchPipeline pipeline, BootstrapConfig config, IBootstrapView view)
+            => Configure(pipeline, config, view, Array.Empty<string>(), options: null);
+
         public static void Configure(LaunchPipeline pipeline, BootstrapConfig config, IBootstrapView view,
-            IReadOnlyList<string> generatedAotAssemblies)
+            IReadOnlyList<string> generatedAotAssemblies, BootstrapOptions options = null)
         {
             if (pipeline == null) throw new ArgumentNullException(nameof(pipeline));
             if (config == null) throw new ArgumentNullException(nameof(config));
@@ -25,24 +28,32 @@ namespace July.Bootstrap
                     throw new InvalidOperationException("This startup failure cannot be retried.");
                 RestartApplication();
             };
-            config.Validate();
+            config.Validate(options);
             if (ArchContext.Current?.GetStore<LaunchStore>() == null)
                 throw new InvalidOperationException("请先在项目入口向 Arch 注册持有项目配置的 LaunchStore，再配置启动流程。");
-            var aot = BootstrapAssemblyLoader.Normalize(generatedAotAssemblies);
-            foreach (var assembly in BootstrapAssemblyLoader.Normalize(config.HotUpdate.AdditionalAotMetadataAssemblies))
-                if (!aot.Contains(assembly)) aot.Add(assembly);
+            var embeddedAssemblies = config.HotUpdate.EmbeddedAssemblies;
+            List<string> aot = null;
+            if (!embeddedAssemblies)
+            {
+                aot = BootstrapAssemblyLoader.Normalize(generatedAotAssemblies);
+                foreach (var assembly in BootstrapAssemblyLoader.Normalize(config.HotUpdate.AdditionalAotMetadataAssemblies))
+                    if (!aot.Contains(assembly)) aot.Add(assembly);
+            }
+            var startupTags = embeddedAssemblies ? config.Resource.StartupDownloadTags : config.Resource.RequiredDownloadTags;
             var registration = new AppRegistration();
 
             pipeline.OnStepBegin = (_, current, total) => view.SetStepInfo(current - 1, total);
             pipeline.OnCompleted = view.Complete;
             Add(new PresentLaunchFrameStep());
-            Add(new BootArchStep(config.Platform, config.Analytics, config.Deployment));
+            Add(new BootArchStep(config.Platform, config.Analytics, config.Deployment,
+                options?.PlatformAdapter, options?.AnalyticsChannels, options?.AnalyticsChannelProvider));
             Add(new ParallelLaunchStep("Platform Login & Fetch Config",
                 new PlatformLoginStep(), new FetchConfigStep(config.Deployment, config.Resource.PlayMode, config.EnabledLogChannels)),
                 "platform_config", retry: true);
             Add(new InitResourceStep(config.Resource), "init_resource");
-            Add(new DownloadStartupResourcesStep(config.Resource.RequiredDownloadTags), retry: true);
-            Add(new LoadStartupAssembliesStep(aot, config.HotUpdate.RegistrarAssembly), "hot_update");
+            Add(new DownloadStartupResourcesStep(startupTags), retry: true);
+            if (!embeddedAssemblies)
+                Add(new LoadStartupAssembliesStep(aot, config.HotUpdate.RegistrarAssembly), "hot_update");
             Add(new RegisterAppSystemsStep(config.HotUpdate, registration), "register_systems");
             Add(new InitAppSystemsStep(registration), "init_systems");
             Add(new LaunchGameStep(registration, view));
