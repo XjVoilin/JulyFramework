@@ -25,6 +25,12 @@ namespace July.Input
         InputFrame ReadFrame();
         /// <summary>查询屏幕位置是否命中 UGUI，不改变已有指针的归属。</summary>
         bool IsOverUI(Vector2 screenPosition);
+        /// <summary>查询按键或鼠标键（如 KeyCode.Mouse1、KeyCode.Escape）本帧是否按下；玩法输入受阻断或窗口失焦时返回 false。</summary>
+        bool GetKeyDown(KeyCode key);
+        /// <summary>查询按键或鼠标键当前是否按住；玩法输入受阻断或窗口失焦时返回 false。</summary>
+        bool GetKey(KeyCode key);
+        /// <summary>查询按键或鼠标键本帧是否抬起；玩法输入受阻断或窗口失焦时返回 false。</summary>
+        bool GetKeyUp(KeyCode key);
         /// <summary>按 ID 撤销未完成的交互；设备取消在正常更新通知，显式取消/屏蔽/失焦立即通知。</summary>
         event Action<PointerCancellation> PointerCanceled;
         event Action<Vector2> Clicked;

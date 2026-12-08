@@ -370,6 +370,94 @@ namespace July.Input.Tests
             Assert.That(clicks, Is.Zero);
         }
 
+        [TestCase(KeyCode.Mouse1)]
+        [TestCase(KeyCode.Escape)]
+        public void KeyQueries_ReportDownHeldAndUpAcrossFrames(KeyCode key)
+        {
+            using var test = new InputTestContext();
+            IInputSystem input = test.Input;
+
+            Assert.That(input.GetKeyDown(key), Is.False);
+            Assert.That(input.GetKey(key), Is.False);
+            Assert.That(input.GetKeyUp(key), Is.False);
+
+            test.Source.NextFrame();
+            test.Source.PressKey(key);
+            Assert.That(input.GetKeyDown(key), Is.True);
+            Assert.That(input.GetKey(key), Is.True);
+            Assert.That(input.GetKeyUp(key), Is.False);
+
+            test.Source.NextFrame();
+            Assert.That(input.GetKeyDown(key), Is.False);
+            Assert.That(input.GetKey(key), Is.True);
+            Assert.That(input.GetKeyUp(key), Is.False);
+
+            test.Source.NextFrame();
+            test.Source.ReleaseKey(key);
+            Assert.That(input.GetKeyDown(key), Is.False);
+            Assert.That(input.GetKey(key), Is.False);
+            Assert.That(input.GetKeyUp(key), Is.True);
+
+            test.Source.NextFrame();
+            Assert.That(input.GetKeyUp(key), Is.False);
+        }
+
+        [TestCase(InputScope.Gameplay)]
+        [TestCase(InputScope.All)]
+        public void KeyQueries_RespectGameplayInputGate_AndAllowUiOnlyBlock(InputScope blockedScope)
+        {
+            using var test = new InputTestContext();
+            IInputSystem input = test.Input;
+
+            test.Source.NextFrame();
+            test.Source.PressKey(KeyCode.Mouse1);
+            test.Source.ReleaseKey(KeyCode.Escape);
+
+            using (var uiOnly = input.Block(InputScope.UI))
+            {
+                Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.True);
+                Assert.That(input.GetKey(KeyCode.Mouse1), Is.True);
+                Assert.That(input.GetKeyUp(KeyCode.Escape), Is.True);
+
+                var outer = input.Block(blockedScope);
+                var inner = input.Block(InputScope.Gameplay);
+                Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.False);
+                Assert.That(input.GetKey(KeyCode.Mouse1), Is.False);
+                Assert.That(input.GetKeyUp(KeyCode.Escape), Is.False);
+
+                inner.Dispose();
+                Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.False);
+                Assert.That(input.GetKey(KeyCode.Mouse1), Is.False);
+                Assert.That(input.GetKeyUp(KeyCode.Escape), Is.False);
+
+                outer.Dispose();
+                Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.True);
+                Assert.That(input.GetKey(KeyCode.Mouse1), Is.True);
+                Assert.That(input.GetKeyUp(KeyCode.Escape), Is.True);
+            }
+        }
+
+        [Test]
+        public void KeyQueries_ReturnFalseWhileWindowIsUnfocused()
+        {
+            using var test = new InputTestContext();
+            IInputSystem input = test.Input;
+
+            test.Source.NextFrame();
+            test.Source.PressKey(KeyCode.Mouse1);
+            test.Source.ReleaseKey(KeyCode.Escape);
+
+            test.Source.SetFocus(false);
+            Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.False);
+            Assert.That(input.GetKey(KeyCode.Mouse1), Is.False);
+            Assert.That(input.GetKeyUp(KeyCode.Escape), Is.False);
+
+            test.Source.SetFocus(true);
+            Assert.That(input.GetKeyDown(KeyCode.Mouse1), Is.True);
+            Assert.That(input.GetKey(KeyCode.Mouse1), Is.True);
+            Assert.That(input.GetKeyUp(KeyCode.Escape), Is.True);
+        }
+
         private static void AssertNoActivePointers(InputFrame frame)
         {
             for (var i = 0; i < frame.PointerCount; i++)

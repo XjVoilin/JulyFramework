@@ -10,6 +10,7 @@ namespace July.Input.Tests
         private Touch[] touches = Array.Empty<Touch>();
         private readonly HashSet<KeyCode> heldKeys = new();
         private readonly HashSet<KeyCode> downKeys = new();
+        private readonly HashSet<KeyCode> upKeys = new();
 
         public int FrameCount { get; private set; }
         public float UnscaledTime { get; private set; }
@@ -34,6 +35,7 @@ namespace July.Input.Tests
 
         public bool GetKey(KeyCode key) => heldKeys.Contains(key);
         public bool GetKeyDown(KeyCode key) => downKeys.Contains(key);
+        public bool GetKeyUp(KeyCode key) => upKeys.Contains(key);
         public bool IsOverUI(Vector2 position) => UIHitTest(position);
 
         public void NextFrame(params Touch[] frameTouches)
@@ -44,6 +46,7 @@ namespace July.Input.Tests
             MouseDown = false;
             MouseUp = false;
             downKeys.Clear();
+            upKeys.Clear();
         }
 
         public void PressMouse(Vector2 position)
@@ -75,7 +78,11 @@ namespace July.Input.Tests
             downKeys.Add(key);
         }
 
-        public void ReleaseKey(KeyCode key) => heldKeys.Remove(key);
+        public void ReleaseKey(KeyCode key)
+        {
+            heldKeys.Remove(key);
+            upKeys.Add(key);
+        }
 
         public void SetFocus(bool focused)
         {

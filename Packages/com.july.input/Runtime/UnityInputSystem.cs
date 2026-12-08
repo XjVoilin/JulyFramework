@@ -75,6 +75,14 @@ namespace July.Input
 
         public bool IsOverUI(Vector2 screenPosition) => source.IsOverUI(screenPosition);
 
+        public bool GetKeyDown(KeyCode key) => CanReadGameplayKey() && source.GetKeyDown(key);
+
+        public bool GetKey(KeyCode key) => CanReadGameplayKey() && source.GetKey(key);
+
+        public bool GetKeyUp(KeyCode key) => CanReadGameplayKey() && source.GetKeyUp(key);
+
+        private bool CanReadGameplayKey() => !GameplayBlocked && source.IsFocused;
+
         public bool IsBlocked(InputScope scope)
         {
             ValidateScope(scope);

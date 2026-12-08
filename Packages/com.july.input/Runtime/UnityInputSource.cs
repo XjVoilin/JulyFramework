@@ -24,6 +24,7 @@ namespace July.Input
         public bool MouseUp => UnityEngine.Input.GetMouseButtonUp(0);
         public bool GetKey(KeyCode key) => UnityEngine.Input.GetKey(key);
         public bool GetKeyDown(KeyCode key) => UnityEngine.Input.GetKeyDown(key);
+        public bool GetKeyUp(KeyCode key) => UnityEngine.Input.GetKeyUp(key);
         public event Action<bool> FocusChanged
         {
             add => Application.focusChanged += value;

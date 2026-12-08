@@ -18,6 +18,7 @@ namespace July.Input
         bool MouseUp { get; }
         bool GetKey(KeyCode key);
         bool GetKeyDown(KeyCode key);
+        bool GetKeyUp(KeyCode key);
         bool UIUsesKeyboard { get; }
         bool IsOverUI(Vector2 position);
         event Action<bool> FocusChanged;
