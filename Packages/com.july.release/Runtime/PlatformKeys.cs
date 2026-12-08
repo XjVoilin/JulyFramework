@@ -7,7 +7,8 @@ namespace July.Release
     {
         public const string WeChat = "WeChat";
         public const string TikTok = "TikTok";
+        public const string Web = "Web";
 
-        public static readonly string[] Options = { WeChat, TikTok };
+        public static readonly string[] Options = { WeChat, TikTok, Web };
     }
 }

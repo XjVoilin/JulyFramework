@@ -29,6 +29,7 @@ namespace July.Release.Editor
         public ReleaseAotSettings aot = new();
 
         public SharedBundleSettings sharedBundles = new();
+        public WebBuildSettings web = new();
         [Tooltip("可选：构建期间替换 TMP 默认字体。留空保持项目原有字体。")]
         public TMP_FontAsset launchFont;
         public Texture2D splashImage;
@@ -56,13 +57,19 @@ namespace July.Release.Editor
         internal IReadOnlyList<string> AdditionalAotMetadataAssemblies =>
             GetBootConfig() is IReleaseResourceConfig shared ? shared.AdditionalAotMetadataAssemblies : aot.AdditionalAotMetadataAssemblies;
 
-        internal string GetCollectorDirectory(string groupName)
+        internal AssetBundleCollectorPackage GetCollectorPackage()
         {
             if (collectorSettings == null)
                 throw new InvalidOperationException("请在 BuildConfig 中引用项目现有 YooAsset 收集配置。");
             var package = collectorSettings.Packages.SingleOrDefault(x => x.PackageName == ResourceSettings.PackageName);
             if (package == null)
                 throw new InvalidOperationException($"收集配置中没有资源包 {ResourceSettings.PackageName}。");
+            return package;
+        }
+
+        internal string GetCollectorDirectory(string groupName)
+        {
+            var package = GetCollectorPackage();
             var group = package.Groups.SingleOrDefault(x => x.GroupName == groupName);
             if (group == null || group.Collectors.Count != 1)
                 throw new InvalidOperationException($"分组 {groupName} 必须有且仅有一个 DLL 收集目录；请在收集配置中按框架约定设置 HotFix / AOTMeta 分组。");
@@ -87,15 +94,21 @@ namespace July.Release.Editor
             return path;
         }
 
-        internal ReleaseProjectProfile CreateProfile()
+        internal ReleaseProjectProfile CreateProfile(bool requireHybridClr = true)
         {
             var boot = GetBootConfig();
             var resource = ResourceSettings;
             var projectDirectory = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            var hotUpdateDirectory = GetCollectorDirectory(ReleaseConventions.HotFixGroup);
-            var metadataDirectory = GetCollectorDirectory(ReleaseConventions.AotMetaGroup);
-            if (PathsOverlap(hotUpdateDirectory, metadataDirectory))
-                throw new InvalidOperationException("热更 DLL 与 AOT 元数据收集目录不能相同或互为父子目录。");
+            HybridCLRBuildProfile hybridClr = null;
+            if (requireHybridClr)
+            {
+                var hotUpdateDirectory = GetCollectorDirectory(ReleaseConventions.HotFixGroup);
+                var metadataDirectory = GetCollectorDirectory(ReleaseConventions.AotMetaGroup);
+                if (PathsOverlap(hotUpdateDirectory, metadataDirectory))
+                    throw new InvalidOperationException("热更 DLL 与 AOT 元数据收集目录不能相同或互为父子目录。");
+                hybridClr = new HybridCLRBuildProfile(hotUpdateDirectory, metadataDirectory, AotWorkspaceDirectory,
+                    Path.Combine("Assets", SettingsUtil.HybridCLRSettings.outputAOTGenericReferenceFile), AdditionalAotMetadataAssemblies);
+            }
             return new ReleaseProjectProfile
             {
                 BootConfigPath = AssetDatabase.GetAssetPath(boot.Asset),
@@ -106,8 +119,7 @@ namespace July.Release.Editor
                 AotArchiveRoot = Path.Combine(projectDirectory, ReleaseConventions.LocalAotArchiveParent, new DirectoryInfo(projectDirectory).Name),
                 AotSourceDirectory = aot.sourceDirectory,
                 AotHashExclusions = aot.hashExclusions,
-                HybridCLR = new HybridCLRBuildProfile(hotUpdateDirectory, metadataDirectory, AotWorkspaceDirectory,
-                    Path.Combine("Assets", SettingsUtil.HybridCLRSettings.outputAOTGenericReferenceFile), AdditionalAotMetadataAssemblies),
+                HybridCLR = hybridClr,
                 MergeSharedBundles = sharedBundles.enabled,
                 BaseDefines = baseDefines,
                 SplashImagePath = AssetDatabase.GetAssetPath(splashImage),
@@ -147,5 +159,12 @@ namespace July.Release.Editor
         [Tooltip("可选：字体目录使用独立合并深度；留空使用普通规则。")]
         public string fontDirectory = "";
         [Min(1)] public int fontMergeDepth = 5;
+    }
+
+    [Serializable]
+    public sealed class WebBuildSettings
+    {
+        [Tooltip("可选：WebGL 自定义模板名（如 PROJECT:StarCoreWeb 或 APPLICATION:Default）。留空沿用当前 PlayerSettings.WebGL.template。")]
+        public string webGLTemplate = string.Empty;
     }
 }

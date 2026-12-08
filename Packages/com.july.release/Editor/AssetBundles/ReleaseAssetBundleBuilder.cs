@@ -44,7 +44,7 @@ namespace July.Release.Editor
         internal static YooAsset.Editor.BuildResult BuildRelease(BuildContext context, EBuildinFileCopyOption copy, string copyParameters)
         {
             var parameters = CreateParameters(AssetBundleBuilderHelper.GetDefaultBuildOutputRoot(), context.Target, BuildUtils.PackageName, context.PackageVersion, copy, copyParameters);
-            return Build(parameters, ReleaseProject.Profile.MergeSharedBundles, null);
+            return Build(parameters, ReleaseProject.LoadBuildConfig().sharedBundles.enabled, null);
         }
         internal static string AnalysisRoot() => Path.GetFullPath("Library/July/Release/Analysis");
         internal static void ValidateAnalysisOutput(ScriptableBuildParameters parameters)

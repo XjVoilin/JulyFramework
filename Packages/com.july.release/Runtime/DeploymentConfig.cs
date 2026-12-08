@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace July.Release
 {
@@ -7,6 +8,8 @@ namespace July.Release
     public sealed class DeploymentConfig
     {
         public ReleaseEnvironment Environment = ReleaseEnvironment.Dev;
+        [Tooltip("本地配置模式：跳过配置服务器远端请求，使用本地默认值填充，零网络回连。")]
+        public bool UseLocalConfig;
         public string CdnBaseUrl = string.Empty;
         public ConfigServerUrls ConfigServerUrls = new();
     }

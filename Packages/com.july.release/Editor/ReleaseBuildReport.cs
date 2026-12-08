@@ -22,9 +22,12 @@ namespace July.Release.Editor
 
         public static ReleaseBuildReport Create(BuildContext context, BuildResult result, string kind, bool upload)
         {
-            var package = context.Artifacts?.GameJsPath;
+            var isWeb = context.Platform == PlatformKeys.Web;
+            var package = isWeb ? context.Artifacts?.IndexHtmlPath : context.Artifacts?.GameJsPath;
             if (result.Succeeded && context.Artifacts != null && (string.IsNullOrEmpty(package) || !File.Exists(package)))
-                throw new InvalidDataException("Platform export succeeded without a game.js artifact");
+                throw new InvalidDataException(isWeb
+                    ? "Web platform export succeeded without an index.html artifact"
+                    : "Platform export succeeded without a game.js artifact");
             return new ReleaseBuildReport
             {
                 succeeded = result.Succeeded, buildType = kind,

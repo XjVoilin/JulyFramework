@@ -35,7 +35,8 @@ namespace July.Release.Editor
         {
             EditorGUILayout.LabelField("平台环境", EditorStyles.boldLabel);
 
-            var (currentPlatform, currentDebug) = DetectCurrentDefines();
+            var targetPlatform = _ctx.CurrentPlatform;
+            var (currentPlatform, currentDebug) = DetectCurrentDefines(targetPlatform);
             var currentTarget = EditorUserBuildSettings.activeBuildTarget;
             var currentEnv = _ctx.BootConfig != null ? _ctx.BootConfig.env : ReleaseEnvironment.Dev;
 
@@ -71,7 +72,7 @@ namespace July.Release.Editor
 
             EditorGUILayout.EndHorizontal();
 
-            var targetPlatform = _ctx.CurrentPlatform;
+            targetPlatform = _ctx.CurrentPlatform;
             if (targetPlatform == PlatformKeys.WeChat)
             {
                 EditorGUI.BeginChangeCheck();
@@ -85,7 +86,7 @@ namespace July.Release.Editor
             }
             var perfError = ValidateWeChatPerfAnalysis(targetPlatform, _ctx.UseWeChatPerfAnalysis);
             if (perfError != null) EditorGUILayout.HelpBox(perfError, MessageType.Error);
-            var needsSwitchDefines = currentTarget != PlatformBuildTarget
+            var needsSwitchDefines = currentTarget != GetBuildTarget(targetPlatform)
                                     || !AreDefinesCurrent(targetPlatform, _ctx.DebugBuild, _ctx.UseWeChatPerfAnalysis);
 
             if (needsSwitchDefines)
@@ -98,20 +99,25 @@ namespace July.Release.Editor
 
         }
 
-        static (string platform, bool isDebug) DetectCurrentDefines()
+        static (string platform, bool isDebug) DetectCurrentDefines(string targetPlatform)
         {
-            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(PlatformBuildTargetGroup);
+            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(GetBuildTargetGroup(targetPlatform));
+            var defineSet = new HashSet<string>(
+                defines.Split(';').Where(value => !string.IsNullOrWhiteSpace(value)),
+                StringComparer.Ordinal);
             string platform = null;
             foreach (var kvp in PlatformDefineMap)
             {
-                if (defines.Contains(kvp.Value[0]))
+                if (kvp.Value.Length > 0 && defineSet.Contains(kvp.Value[0]))
                 {
                     platform = kvp.Key;
                     break;
                 }
             }
+            if (platform == null && EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL)
+                platform = PlatformKeys.Web;
 
-            return (platform, defines.Contains("JULYGF_DEBUG"));
+            return (platform, defineSet.Contains("JULYGF_DEBUG"));
         }
 
         void SwitchPlatform(string platform)
@@ -119,7 +125,7 @@ namespace July.Release.Editor
             if (!EditorUtility.DisplayDialog("切换平台",
                     $"目标: {platform}{(_ctx.DebugBuild ? " · Debug" : "")}{(_ctx.UseWeChatPerfAnalysis ? " · 微信性能分析" : "")}\n\n" +
                     "将自动设置:\n" +
-                    $"• Build Target → {PlatformBuildTargetLabel}\n" +
+                    $"• Build Target → {GetBuildTargetLabel(platform)}\n" +
                     "• Scripting Define Symbols\n" +
                     "• Graphics API → OpenGLES3\n" +
                     "• Scripting Backend → IL2CPP\n\n" +

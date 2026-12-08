@@ -13,13 +13,14 @@ namespace July.Release.Editor
 
         public override string Validate(BuildContext ctx)
         {
-            if (ctx.Platform != PlatformKeys.WeChat && ctx.Platform != PlatformKeys.TikTok)
+            if (string.IsNullOrEmpty(ctx.Platform) || !PlatformPreparation.PlatformDefineMap.ContainsKey(ctx.Platform))
                 return $"不支持的平台: {ctx.Platform}";
 
-            if (EditorUserBuildSettings.activeBuildTarget != PlatformPreparation.PlatformBuildTarget)
+            var expectedTarget = PlatformPreparation.GetBuildTarget(ctx.Platform);
+            if (EditorUserBuildSettings.activeBuildTarget != expectedTarget)
             {
                 return $"当前 BuildTarget 为 {EditorUserBuildSettings.activeBuildTarget}，" +
-                       $"目标应为 {PlatformPreparation.PlatformBuildTarget}。请先切换平台。";
+                       $"目标应为 {expectedTarget}。请先切换平台。";
             }
 
             var mismatch = PlatformPreparation.DescribeDefineMismatch(ctx.Platform, ctx.Development, ctx.WeChatPerfAnalysis);

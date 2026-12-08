@@ -21,6 +21,7 @@ namespace July.Release.Editor
         {
             { PlatformKeys.WeChat, new[] { "JULYGF_WX_MINIGAME" } },
             { PlatformKeys.TikTok, CreateTikTokDefines() },
+            { PlatformKeys.Web, Array.Empty<string>() },
         };
 
         static string[] CreateTikTokDefines()
@@ -35,8 +36,11 @@ namespace July.Release.Editor
         }
 
         internal static string[] GetExpectedDefines(string platform, bool debug, bool weChatPerfAnalysis = false)
+            => GetExpectedDefines(BaseDefines, platform, debug, weChatPerfAnalysis);
+
+        internal static string[] GetExpectedDefines(string[] baseDefines, string platform, bool debug, bool weChatPerfAnalysis = false)
         {
-            var defines = new List<string>(BaseDefines);
+            var defines = new List<string>(baseDefines ?? Array.Empty<string>());
             if (PlatformDefineMap.TryGetValue(platform, out var platformDefines))
                 defines.AddRange(platformDefines);
             if (debug)
@@ -55,7 +59,7 @@ namespace July.Release.Editor
 
         internal static bool AreDefinesCurrent(string platform, bool debug, bool weChatPerfAnalysis = false)
         {
-            var current = GetCurrentDefines();
+            var current = GetCurrentDefines(platform);
             var expected = new HashSet<string>(
                 GetExpectedDefines(platform, debug, weChatPerfAnalysis), StringComparer.Ordinal);
             return current.SetEquals(expected);
@@ -63,7 +67,7 @@ namespace July.Release.Editor
 
         internal static string DescribeDefineMismatch(string platform, bool debug, bool weChatPerfAnalysis = false)
         {
-            var current = GetCurrentDefines();
+            var current = GetCurrentDefines(platform);
             var expected = new HashSet<string>(
                 GetExpectedDefines(platform, debug, weChatPerfAnalysis), StringComparer.Ordinal);
 
@@ -80,13 +84,22 @@ namespace July.Release.Editor
             return string.Join("；", details);
         }
 
-        static HashSet<string> GetCurrentDefines()
+        static HashSet<string> GetCurrentDefines(string platform)
         {
-            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(PlatformBuildTargetGroup);
+            var defines = PlayerSettings.GetScriptingDefineSymbolsForGroup(GetBuildTargetGroup(platform));
             return new HashSet<string>(
                 defines.Split(';').Where(value => !string.IsNullOrWhiteSpace(value)),
                 StringComparer.Ordinal);
         }
+
+        internal static BuildTarget GetBuildTarget(string platform)
+            => platform == PlatformKeys.Web ? BuildTarget.WebGL : PlatformBuildTarget;
+
+        internal static BuildTargetGroup GetBuildTargetGroup(string platform)
+            => platform == PlatformKeys.Web ? BuildTargetGroup.WebGL : PlatformBuildTargetGroup;
+
+        internal static string GetBuildTargetLabel(string platform)
+            => platform == PlatformKeys.Web ? "WebGL" : PlatformBuildTargetLabel;
 
 
 #if TUANJIE_1_5_OR_NEWER
@@ -116,18 +129,20 @@ namespace July.Release.Editor
                 throw new ArgumentException($"Unsupported platform: {platform}");
             var perfError = ValidateWeChatPerfAnalysis(platform, weChatPerfAnalysis);
             if (perfError != null) throw new ArgumentException(perfError);
+            var target = GetBuildTarget(platform);
+            var targetGroup = GetBuildTargetGroup(platform);
             var defines = GetExpectedDefines(platform, debug, weChatPerfAnalysis);
             if (!AreDefinesCurrent(platform, debug, weChatPerfAnalysis))
-                PlayerSettings.SetScriptingDefineSymbolsForGroup(PlatformBuildTargetGroup, string.Join(";", defines));
-            PlayerSettings.SetUseDefaultGraphicsAPIs(PlatformBuildTarget, false);
-            PlayerSettings.SetGraphicsAPIs(PlatformBuildTarget, new[] { GraphicsDeviceType.OpenGLES3 });
-            PlayerSettings.SetScriptingBackend(PlatformBuildTargetGroup, ScriptingImplementation.IL2CPP);
+                PlayerSettings.SetScriptingDefineSymbolsForGroup(targetGroup, string.Join(";", defines));
+            PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+            PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.SetScriptingBackend(targetGroup, ScriptingImplementation.IL2CPP);
             EditorPlatformPref.Platform = platform;
-            if (EditorUserBuildSettings.activeBuildTarget != PlatformBuildTarget &&
-                !EditorUserBuildSettings.SwitchActiveBuildTarget(PlatformBuildTargetGroup, PlatformBuildTarget))
-                throw new InvalidOperationException($"Cannot switch build target to {PlatformBuildTarget}");
+            if (EditorUserBuildSettings.activeBuildTarget != target &&
+                !EditorUserBuildSettings.SwitchActiveBuildTarget(targetGroup, target))
+                throw new InvalidOperationException($"Cannot switch build target to {target}");
             AssetDatabase.SaveAssets();
-            Debug.Log($"[Release] Platform ready: {platform}, debug={debug}, weChatPerfAnalysis={weChatPerfAnalysis}, target={PlatformBuildTarget}");
+            Debug.Log($"[Release] Platform ready: {platform}, debug={debug}, weChatPerfAnalysis={weChatPerfAnalysis}, target={target}");
         }
     }
 }

@@ -39,6 +39,12 @@ namespace July.Release.Editor
 
         public void RefreshBackups()
         {
+            if (CurrentPlatform == PlatformKeys.Web)
+            {
+                BackupVersions = Array.Empty<string>();
+                SelectBaseline(null);
+                return;
+            }
             BackupVersions = HybridCLRBuildHelper.GetAvailableBackupVersions(
                 EditorUserBuildSettings.activeBuildTarget, CurrentPlatform);
             if (!BackupVersions.Contains(Selection.AotBaseline))

@@ -8,16 +8,38 @@ using YooAsset.Editor;
 
 namespace July.Release.Editor
 {
+    public enum AssetBundleOutputMode
+    {
+        /// <summary>默认小游戏/热更模式：沿用 YooAsset 面板的内置拷贝设置，并同步产物到本地 CDN 目录。</summary>
+        Cdn,
+        /// <summary>独立 Web 自包含模式：跳过 HybridCLR 收集器校验，清空并拷贝全部 AB 与 Catalog 到 StreamingAssets/yoo/&lt;Package&gt;，不写本地 CDN。</summary>
+        StreamingAssets,
+    }
+
     /// <summary>
-    /// 构建 AssetBundle 并拷贝到本地 CDN 目录。
-    /// 写入 ctx.PackageVersion / ABOutputDir / CdnOutputDir / CdnSnapshot* 供后续步骤和 UI 读取。
+    /// 构建 AssetBundle；按输出模式拷贝到本地 CDN 目录或内置到 StreamingAssets/yoo/&lt;Package&gt;。
+    /// 写入 ctx.PackageVersion / ABOutputDir 及对应输出目录供后续步骤和 UI 读取。
     /// </summary>
     public sealed class AssetBundleBuildStep : BuildStep
     {
-        public override string Name => "AB 构建 + 拷贝到本地 CDN";
+        public AssetBundleOutputMode OutputMode { get; }
+
+        public AssetBundleBuildStep() : this(AssetBundleOutputMode.Cdn) { }
+
+        public AssetBundleBuildStep(AssetBundleOutputMode outputMode) => OutputMode = outputMode;
+
+        public override string Name => OutputMode == AssetBundleOutputMode.StreamingAssets
+            ? "AB 构建 + 内置到 StreamingAssets"
+            : "AB 构建 + 拷贝到本地 CDN";
 
         public override string Validate(BuildContext ctx)
         {
+            if (OutputMode == AssetBundleOutputMode.StreamingAssets)
+            {
+                ReleaseProject.LoadBuildConfig().GetCollectorPackage();
+                return null;
+            }
+
             HybridCLRBuildHelper.ValidateCollectorDirectories();
             return null;
         }
@@ -27,10 +49,21 @@ namespace July.Release.Editor
             ReleaseAssetBundleBuilder.EnsureAvailable();
             ctx.PackageVersion = BuildUtils.NewPackageVersion();
 
-            var copyOption = AssetBundleBuilderSetting.GetPackageBuildinFileCopyOption(
-                BuildUtils.PackageName, BuildUtils.YooAssetPipelineType);
-            var copyParams = AssetBundleBuilderSetting.GetPackageBuildinFileCopyParams(
-                BuildUtils.PackageName, BuildUtils.YooAssetPipelineType);
+            EBuildinFileCopyOption copyOption;
+            string copyParams;
+            if (OutputMode == AssetBundleOutputMode.StreamingAssets)
+            {
+                // WebPlayMode 的 DefaultWebServerFileSystem 依赖 YooAsset 清空拷贝全部 AB 并生成 BuildinCatalog。
+                copyOption = EBuildinFileCopyOption.ClearAndCopyAll;
+                copyParams = string.Empty;
+            }
+            else
+            {
+                copyOption = AssetBundleBuilderSetting.GetPackageBuildinFileCopyOption(
+                    BuildUtils.PackageName, BuildUtils.YooAssetPipelineType);
+                copyParams = AssetBundleBuilderSetting.GetPackageBuildinFileCopyParams(
+                    BuildUtils.PackageName, BuildUtils.YooAssetPipelineType);
+            }
 
             // ── 构建 AB（临时替换 TMP 字体，避免 Font_Main 通过 TMP Settings 污染依赖图）──
             var buildResult = RunBuild(ctx, copyOption, copyParams);
@@ -43,6 +76,14 @@ namespace July.Release.Editor
 
             ctx.ABOutputDir = buildResult.OutputPackageDirectory;
             PostBuildSanityCheck(ctx.ABOutputDir);
+
+            if (OutputMode == AssetBundleOutputMode.StreamingAssets)
+            {
+                ctx.StreamingAssetsOutputDir = Path.GetFullPath(
+                    Path.Combine(AssetBundleBuilderHelper.GetStreamingAssetsRoot(), BuildUtils.PackageName));
+                Debug.Log($"[AB] 构建完成并内置到 StreamingAssets Pkg:{ctx.PackageVersion} → {ctx.StreamingAssetsOutputDir}");
+                return true;
+            }
 
             // ── 拷贝到 CDN ──
             ctx.CdnOutputDir = BuildUtils.GetCdnPath(ctx.Env, ctx.Platform, ctx.CoreVersion, ctx.PlanVersion);

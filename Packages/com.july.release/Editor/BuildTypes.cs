@@ -36,10 +36,13 @@ namespace July.Release.Editor
         internal bool ExplicitAotBackupRestored { get; set; }
         /// <summary>显式允许同版本/较低版本资源覆盖；每次构建默认关闭。</summary>
         public bool ForceRebuild { get; set; } = false;
+        /// <summary>可选：覆盖 WebGL 模板（如 PROJECT:StarCoreWeb）。留空沿用 BuildConfig.web.webGLTemplate 或当前 PlayerSettings。</summary>
+        public string WebGLTemplate { get; set; }
 
         public string SavedAotBackupPath { get; set; }
         public string PackageVersion { get; set; }
         public string ABOutputDir { get; set; }
+        public string StreamingAssetsOutputDir { get; set; }
         public string CdnOutputDir { get; set; }
         public Dictionary<string, long> CdnSnapshotBefore { get; set; }
         public Dictionary<string, long> CdnSnapshotAfter { get; set; }

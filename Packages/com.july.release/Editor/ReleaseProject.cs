@@ -84,11 +84,14 @@ namespace July.Release.Editor
         public string ExportDirectory { get; }
         public string GameJsPath { get; }
         public string DataFilePath { get; }
-        public PlatformBuildArtifacts(string exportDirectory, string gameJsPath, string dataFilePath = null)
+        public string IndexHtmlPath { get; }
+        public string EntryArtifactPath => !string.IsNullOrEmpty(GameJsPath) ? GameJsPath : IndexHtmlPath;
+        public PlatformBuildArtifacts(string exportDirectory, string gameJsPath, string dataFilePath = null, string indexHtmlPath = null)
         {
             ExportDirectory = exportDirectory;
             GameJsPath = gameJsPath;
             DataFilePath = dataFilePath;
+            IndexHtmlPath = indexHtmlPath;
         }
     }
 }

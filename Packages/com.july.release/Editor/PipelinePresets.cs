@@ -60,5 +60,21 @@ namespace July.Release.Editor
             if (upload) steps.Add(new PreloadJsonUpdateStep());
             return steps;
         }
+
+        /// <summary>
+        /// 独立 Web 平台出包预设：跳过 HybridCLR、AOT 备份/哈希、COS 上传、小游戏预下载/出包和 Tuanjie 环境步骤；
+        /// 构建 AB 并内置到 StreamingAssets/yoo/&lt;Package&gt;，再接标准 Unity WebGL BuildPlayer。
+        /// </summary>
+        public static List<BuildStep> WebBuild(bool ab = true, bool player = true)
+        {
+            var steps = new List<BuildStep>
+            {
+                new ReleaseConfigurationStep(ab, hybridClr: false, player: player, upload: false),
+                new PlatformDefinesValidationStep(),
+            };
+            if (ab) steps.Add(new AssetBundleBuildStep(AssetBundleOutputMode.StreamingAssets));
+            if (player) steps.Add(new WebPlayerBuildStep());
+            return steps;
+        }
     }
 }

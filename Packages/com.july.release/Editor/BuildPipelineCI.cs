@@ -57,10 +57,42 @@ namespace July.Release.Editor
 
             Debug.Log($"[CI] FullBuild: CoreVersion={ctx.CoreVersion}  PlanVersion={ctx.PlanVersion}  Platform={ctx.Platform}");
 
-            var steps = PipelinePresets.FullBuild(
-                upload: HasFlag("-uploadCdn"),
-                miniGame: HasFlag("-miniGame"));
+            var steps = ctx.Platform == PlatformKeys.Web
+                ? PipelinePresets.WebBuild(ab: !HasFlag("-skipAB"), player: !HasFlag("-skipPlayer"))
+                : PipelinePresets.FullBuild(
+                    upload: HasFlag("-uploadCdn"),
+                    miniGame: HasFlag("-miniGame"));
             RunAndExit(ctx, steps, nameof(FullBuild));
+        }
+
+        /// <summary>
+        /// 独立 Web 平台无头出包入口（自动构建 AB 内置到 StreamingAssets 并执行 WebGL BuildPlayer）。
+        /// </summary>
+        public static void WebBuild()
+        {
+            ReleaseBuildReport.Clear();
+            var ctx = ParseContext(nameof(WebBuild));
+            if (ctx == null) return;
+            if (ctx.Platform != PlatformKeys.Web)
+            {
+                Debug.LogError($"[CI] WebBuild 仅支持 -platform Web，当前为: {ctx.Platform}");
+                EditorApplication.Exit(1);
+                return;
+            }
+
+            ctx.CoreVersion = ctx.PlanVersion;
+            if (PlayerSettings.bundleVersion != ctx.CoreVersion)
+            {
+                Debug.Log($"[CI] 同步 PlayerSettings.bundleVersion: {PlayerSettings.bundleVersion} → {ctx.CoreVersion}");
+                PlayerSettings.bundleVersion = ctx.CoreVersion;
+                AssetDatabase.SaveAssets();
+            }
+
+            SyncBuildConfigPlanVersion(ctx.PlanVersion);
+            Debug.Log($"[CI] WebBuild: CoreVersion={ctx.CoreVersion}  PlanVersion={ctx.PlanVersion}  Template={ctx.WebGLTemplate ?? "(default)"}");
+
+            var steps = PipelinePresets.WebBuild(ab: !HasFlag("-skipAB"), player: !HasFlag("-skipPlayer"));
+            RunAndExit(ctx, steps, nameof(WebBuild));
         }
 
         public static void HotUpdateBuild()
@@ -154,7 +186,7 @@ namespace July.Release.Editor
 
         static readonly string[] StepNames =
         {
-            "HybridCLRInstall", "HybridCLR", "AB",
+            "HybridCLRInstall", "HybridCLR", "AB", "WebAB", "WebPlayer",
             "AOTBackup", "AOTArchive", "AOTRestore", "AotHash", "HotUpdate",
             "Upload", "MiniGame", "DataFileUpload", "PreloadInjection", "PreloadJsonUpdate",
         };
@@ -164,6 +196,8 @@ namespace July.Release.Editor
             "HybridCLRInstall" => new HybridCLRInstallStep(),
             "HybridCLR"        => new HybridCLRGenerateAllStep(),
             "AB"               => new AssetBundleBuildStep(),
+            "WebAB"            => new AssetBundleBuildStep(AssetBundleOutputMode.StreamingAssets),
+            "WebPlayer"        => new WebPlayerBuildStep(),
             "AOTBackup"        => new AOTBackupStep(),
             "AOTArchive"       => new AOTBackupArchiveStep(),
             "AOTRestore"       => new AOTBackupRestoreStep(),
@@ -309,6 +343,9 @@ namespace July.Release.Editor
                     case "-env":
                         ctx.Env = SafeNextArg(args, ref i, "-env");
                         break;
+                    case "-webGLTemplate":
+                        ctx.WebGLTemplate = SafeNextArg(args, ref i, "-webGLTemplate");
+                        break;
                     // 显式拒绝历史/禁用参数，早失败便于排查 Jenkins 误配
                     case "-appVersion":
                     case "-resVersion":
@@ -405,7 +442,7 @@ namespace July.Release.Editor
 
             if (string.IsNullOrEmpty(platform))
             {
-                Debug.LogError("[CI] SyncPlatformDefines: -platform <WeChat|TikTok> is required");
+                Debug.LogError("[CI] SyncPlatformDefines: -platform <WeChat|TikTok|Web> is required");
                 EditorApplication.Exit(1);
                 return;
             }

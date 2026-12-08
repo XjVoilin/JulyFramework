@@ -41,6 +41,7 @@ namespace July.Release.Editor
             if (_policies)
             {
                 Policy("sharedBundles", "按目录合并共享包");
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("web.webGLTemplate"), new GUIContent("WebGL 自定义模板（可留空）"));
                 Field("launchFont", "替换启动字体（可留空）");
                 Field("splashImage", "启动背景图（可留空）");
                 Field("disableUnitySplash", "关闭 Unity 启动画面");

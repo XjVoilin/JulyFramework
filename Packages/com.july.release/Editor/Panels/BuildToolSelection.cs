@@ -28,8 +28,16 @@ namespace July.Release.Editor
                 context.CoreVersion = context.PlanVersion = BuildUtils.QAPlanVersion;
         }
 
-        public List<BuildStep> CreateSteps() => Mode == ReleaseBuildMode.Full
-            ? PipelinePresets.FullBuild(!CustomSteps || HybridCLR, BuildBundles, Upload, ExportPlayer)
-            : PipelinePresets.HotUpdate(BuildBundles, Upload);
+        public List<BuildStep> CreateSteps() => CreateSteps(PlatformKeys.WeChat);
+
+        public List<BuildStep> CreateSteps(string platform)
+        {
+            if (platform == PlatformKeys.Web)
+                return PipelinePresets.WebBuild(BuildBundles, ExportPlayer);
+
+            return Mode == ReleaseBuildMode.Full
+                ? PipelinePresets.FullBuild(!CustomSteps || HybridCLR, BuildBundles, Upload, ExportPlayer)
+                : PipelinePresets.HotUpdate(BuildBundles, Upload);
+        }
     }
 }

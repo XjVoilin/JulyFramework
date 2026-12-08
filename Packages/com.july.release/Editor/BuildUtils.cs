@@ -16,9 +16,9 @@ namespace July.Release.Editor
     {
         public static string CdnRoot => BuildConfig.CdnDirectory;
         public const string QAPlanVersion = "99.99.99";
-        public static string PackageName => ReleaseProject.Profile.PackageName;
-        public static string BootConfigPath => ReleaseProject.Profile.BootConfigPath;
-        public static string BuildConfigPath => ReleaseProject.Profile.BuildConfigPath;
+        public static string PackageName => ReleaseProject.LoadBuildConfig().ResourceSettings.PackageName;
+        public static string BootConfigPath => AssetDatabase.GetAssetPath(ReleaseProject.LoadBootConfig().Asset);
+        public static string BuildConfigPath => AssetDatabase.GetAssetPath(ReleaseProject.LoadBuildConfig());
         public static readonly string YooAssetPipelineType = nameof(EBuildPipeline.ScriptableBuildPipeline);
 
         /// <summary>

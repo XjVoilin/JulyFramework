@@ -18,10 +18,10 @@ namespace July.Release.Editor
     /// </summary>
     public class CustomTaskGetBuildMap_SBP : TaskGetBuildMap, IBuildTask
     {
-        private static int MergeDepth => ReleaseProject.Profile.SharedBundleMergeDepth;
+        private static int MergeDepth => ReleaseProject.LoadBuildConfig().sharedBundles.mergeDepth;
         // 字体按用途目录隔离，避免 Privacy/Dynamic 等可延迟资源进入 Lobby 共享包。
-        private static int FontMergeDepth => ReleaseProject.Profile.FontMergeDepth;
-        private static string FontRoot => ReleaseProject.Profile.FontRoot;
+        private static int FontMergeDepth => ReleaseProject.LoadBuildConfig().sharedBundles.fontMergeDepth;
+        private static string FontRoot => ReleaseProject.LoadBuildConfig().sharedBundles.fontDirectory;
 
         void IBuildTask.Run(YooBuildContext context)
         {

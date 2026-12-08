@@ -15,7 +15,7 @@ namespace July.Release.Editor
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            if (!ReleaseProject.Profile.DisableUnitySplash) return;
+            if (!ReleaseProject.LoadBuildConfig().disableUnitySplash) return;
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.SplashScreen.showUnityLogo = false;
 

@@ -51,5 +51,12 @@ namespace July.Release.Editor
             }
             return new PlatformBuildArtifacts(exportDirectory, gameJs, dataFile);
         }
+
+        public static PlatformBuildArtifacts LocateWebArtifacts(string exportDirectory)
+        {
+            var indexHtml = Path.Combine(exportDirectory, "index.html");
+            return new PlatformBuildArtifacts(exportDirectory, gameJsPath: null, dataFilePath: null,
+                indexHtmlPath: File.Exists(indexHtml) ? indexHtml : null);
+        }
     }
 }

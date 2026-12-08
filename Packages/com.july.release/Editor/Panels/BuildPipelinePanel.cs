@@ -31,55 +31,72 @@ namespace July.Release.Editor
         public void OnGUI()
         {
             EditorGUILayout.LabelField("构建", EditorStyles.boldLabel);
+            var isWeb = _ctx.CurrentPlatform == July.Release.PlatformKeys.Web;
+            if (isWeb) Selection.Mode = ReleaseBuildMode.Full;
             EditorGUI.BeginChangeCheck();
-            Selection.Mode = (ReleaseBuildMode)GUILayout.Toolbar((int)Selection.Mode, new[] { "全量构建", "热更构建" });
+            if (!isWeb)
+                Selection.Mode = (ReleaseBuildMode)GUILayout.Toolbar((int)Selection.Mode, new[] { "全量构建", "热更构建" });
             Selection.QA = EditorGUILayout.ToggleLeft(
                 new GUIContent("QA 测试版本（99.99.99）", "构建期间临时使用测试版本，结束后恢复原主包版本；不修改资源版本配置，不打 Git Tag。"), Selection.QA);
-            Selection.Upload = EditorGUILayout.ToggleLeft("上传本次资源到 CDN（COS）", Selection.Upload);
+            if (!isWeb)
+                Selection.Upload = EditorGUILayout.ToggleLeft("上传本次资源到 CDN（COS）", Selection.Upload);
             Selection.CustomSteps = EditorGUILayout.ToggleLeft("自定义构建步骤", Selection.CustomSteps);
             if (Selection.CustomSteps)
             {
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    if (Selection.Mode == ReleaseBuildMode.Full)
+                    if (!isWeb && Selection.Mode == ReleaseBuildMode.Full)
                         Selection.HybridCLR = EditorGUILayout.ToggleLeft("HybridCLR Generate All + 拷贝 DLL", Selection.HybridCLR);
-                    Selection.AssetBundles = EditorGUILayout.ToggleLeft("构建 AB + 拷贝本地 CDN", Selection.AssetBundles);
+                    Selection.AssetBundles = EditorGUILayout.ToggleLeft(
+                        isWeb ? "构建 AB + 内置到 StreamingAssets" : "构建 AB + 拷贝本地 CDN", Selection.AssetBundles);
                     if (Selection.Mode == ReleaseBuildMode.Full)
-                        Selection.MiniGame = EditorGUILayout.ToggleLeft("平台出包 + 预下载注入", Selection.MiniGame);
+                        Selection.MiniGame = EditorGUILayout.ToggleLeft(
+                            isWeb ? "WebGL 标准出包" : "平台出包 + 预下载注入", Selection.MiniGame);
                 }
             }
             if (EditorGUI.EndChangeCheck()) SaveSelection();
 
-            if (Selection.Mode == ReleaseBuildMode.HotUpdate) DrawBaseline(_ctx);
+            if (!isWeb && Selection.Mode == ReleaseBuildMode.HotUpdate) DrawBaseline(_ctx);
             _versions.OnGUI();
             var preview = _ctx.Preview;
             var error = preview.Validate();
-            if (Selection.Mode == ReleaseBuildMode.HotUpdate && string.IsNullOrEmpty(Selection.AotBaseline))
+            if (!isWeb && Selection.Mode == ReleaseBuildMode.HotUpdate && string.IsNullOrEmpty(Selection.AotBaseline))
                 error = "没有可用 AOT 基线，请先执行全量构建。";
-            if (Selection.Mode == ReleaseBuildMode.HotUpdate && Selection.Upload && !Selection.BuildBundles)
+            if (!isWeb && Selection.Mode == ReleaseBuildMode.HotUpdate && Selection.Upload && !Selection.BuildBundles)
                 error = "热更上传需要重新生成 preload.json，请启用 AB 构建。";
             if (error == null) error = new PlatformDefinesValidationStep().Validate(preview);
-            var hasWork = Selection.Mode == ReleaseBuildMode.HotUpdate || !Selection.CustomSteps ||
-                          Selection.HybridCLR || Selection.AssetBundles || Selection.MiniGame || Selection.Upload;
+            var hasWork = isWeb
+                ? (!Selection.CustomSteps || Selection.AssetBundles || Selection.MiniGame)
+                : (Selection.Mode == ReleaseBuildMode.HotUpdate || !Selection.CustomSteps ||
+                   Selection.HybridCLR || Selection.AssetBundles || Selection.MiniGame || Selection.Upload);
             if (!hasWork) error = "请至少选择一个构建步骤。";
 
             if (BuildUtils.IsValidVersion(preview.CoreVersion) && BuildUtils.IsValidVersion(preview.PlanVersion))
             {
-                var local = BuildUtils.GetCdnPath(preview.Env, preview.Platform, preview.CoreVersion, preview.PlanVersion);
-                EditorGUILayout.LabelField("本地资源", local, EditorStyles.wordWrappedLabel);
-                if (Selection.ExportPlayer)
-                    EditorGUILayout.LabelField("平台产物", PlatformBuildPaths.GetExportDirectory(preview), EditorStyles.wordWrappedLabel);
-                EditorGUILayout.LabelField("远端上传", DescribeUploads(preview), EditorStyles.wordWrappedLabel);
-                if (Selection.Upload)
-                    EditorGUILayout.LabelField("COS 项目根", preview.CloudUrl, EditorStyles.wordWrappedLabel);
-                if (Selection.BuildBundles && !Selection.QA && Directory.Exists(local))
-                    EditorGUILayout.HelpBox("本次资源目录已存在，构建会覆盖其中的同名文件。", MessageType.Info);
+                if (isWeb)
+                {
+                    EditorGUILayout.LabelField("内置资源", $"Assets/StreamingAssets/yoo/{BuildUtils.PackageName}", EditorStyles.wordWrappedLabel);
+                    if (Selection.ExportPlayer)
+                        EditorGUILayout.LabelField("WebGL 产物", PlatformBuildPaths.GetExportDirectory(preview), EditorStyles.wordWrappedLabel);
+                }
+                else
+                {
+                    var local = BuildUtils.GetCdnPath(preview.Env, preview.Platform, preview.CoreVersion, preview.PlanVersion);
+                    EditorGUILayout.LabelField("本地资源", local, EditorStyles.wordWrappedLabel);
+                    if (Selection.ExportPlayer)
+                        EditorGUILayout.LabelField("平台产物", PlatformBuildPaths.GetExportDirectory(preview), EditorStyles.wordWrappedLabel);
+                    EditorGUILayout.LabelField("远端上传", DescribeUploads(preview), EditorStyles.wordWrappedLabel);
+                    if (Selection.Upload)
+                        EditorGUILayout.LabelField("COS 项目根", preview.CloudUrl, EditorStyles.wordWrappedLabel);
+                    if (Selection.BuildBundles && !Selection.QA && Directory.Exists(local))
+                        EditorGUILayout.HelpBox("本次资源目录已存在，构建会覆盖其中的同名文件。", MessageType.Info);
+                }
             }
             if (GUILayout.Button("检查本次构建接入"))
             {
                 var errors = ReleaseConfigurationCheck.Inspect(ReleaseProject.LoadBuildConfig(), preview,
-                    Selection.BuildBundles, Selection.Mode == ReleaseBuildMode.HotUpdate || !Selection.CustomSteps || Selection.HybridCLR,
-                    Selection.ExportPlayer, Selection.Upload);
+                    Selection.BuildBundles, !isWeb && (Selection.Mode == ReleaseBuildMode.HotUpdate || !Selection.CustomSteps || Selection.HybridCLR),
+                    Selection.ExportPlayer, !isWeb && Selection.Upload);
                 var defineError = new PlatformDefinesValidationStep().Validate(preview);
                 var report = string.Join("\n", errors);
                 if (defineError != null) report += "\n" + defineError;
@@ -90,8 +107,8 @@ namespace July.Release.Editor
             using (new EditorGUI.DisabledScope(error != null || IsBusy))
                 if (GUILayout.Button(Selection.CustomSteps ? "执行所选步骤" : "开始构建", GUILayout.Height(32)))
                 {
-                    var fullBuild = Selection.Mode == ReleaseBuildMode.Full;
-                    var steps = Selection.CreateSteps().ToArray();
+                    var fullBuild = isWeb || Selection.Mode == ReleaseBuildMode.Full;
+                    var steps = Selection.CreateSteps(_ctx.CurrentPlatform).ToArray();
                     QueueBuild(() => Execute(preview, fullBuild, steps));
                 }
         }
