@@ -32,7 +32,6 @@ namespace July.Release.Editor
         {
             EditorGUILayout.LabelField("构建", EditorStyles.boldLabel);
             var isWeb = _ctx.CurrentPlatform == July.Release.PlatformKeys.Web;
-            if (isWeb) Selection.Mode = ReleaseBuildMode.Full;
             EditorGUI.BeginChangeCheck();
             if (!isWeb)
                 Selection.Mode = (ReleaseBuildMode)GUILayout.Toolbar((int)Selection.Mode, new[] { "全量构建", "热更构建" });
@@ -49,7 +48,7 @@ namespace July.Release.Editor
                         Selection.HybridCLR = EditorGUILayout.ToggleLeft("HybridCLR Generate All + 拷贝 DLL", Selection.HybridCLR);
                     Selection.AssetBundles = EditorGUILayout.ToggleLeft(
                         isWeb ? "构建 AB + 内置到 StreamingAssets" : "构建 AB + 拷贝本地 CDN", Selection.AssetBundles);
-                    if (Selection.Mode == ReleaseBuildMode.Full)
+                    if (isWeb || Selection.Mode == ReleaseBuildMode.Full)
                         Selection.MiniGame = EditorGUILayout.ToggleLeft(
                             isWeb ? "WebGL 标准出包" : "平台出包 + 预下载注入", Selection.MiniGame);
                 }
@@ -71,19 +70,20 @@ namespace July.Release.Editor
                    Selection.HybridCLR || Selection.AssetBundles || Selection.MiniGame || Selection.Upload);
             if (!hasWork) error = "请至少选择一个构建步骤。";
 
+            var exportPlayer = Selection.ShouldExportPlayer(_ctx.CurrentPlatform);
             if (BuildUtils.IsValidVersion(preview.CoreVersion) && BuildUtils.IsValidVersion(preview.PlanVersion))
             {
                 if (isWeb)
                 {
                     EditorGUILayout.LabelField("内置资源", $"Assets/StreamingAssets/yoo/{BuildUtils.PackageName}", EditorStyles.wordWrappedLabel);
-                    if (Selection.ExportPlayer)
+                    if (exportPlayer)
                         EditorGUILayout.LabelField("WebGL 产物", PlatformBuildPaths.GetExportDirectory(preview), EditorStyles.wordWrappedLabel);
                 }
                 else
                 {
                     var local = BuildUtils.GetCdnPath(preview.Env, preview.Platform, preview.CoreVersion, preview.PlanVersion);
                     EditorGUILayout.LabelField("本地资源", local, EditorStyles.wordWrappedLabel);
-                    if (Selection.ExportPlayer)
+                    if (exportPlayer)
                         EditorGUILayout.LabelField("平台产物", PlatformBuildPaths.GetExportDirectory(preview), EditorStyles.wordWrappedLabel);
                     EditorGUILayout.LabelField("远端上传", DescribeUploads(preview), EditorStyles.wordWrappedLabel);
                     if (Selection.Upload)
@@ -96,7 +96,7 @@ namespace July.Release.Editor
             {
                 var errors = ReleaseConfigurationCheck.Inspect(ReleaseProject.LoadBuildConfig(), preview,
                     Selection.BuildBundles, !isWeb && (Selection.Mode == ReleaseBuildMode.HotUpdate || !Selection.CustomSteps || Selection.HybridCLR),
-                    Selection.ExportPlayer, !isWeb && Selection.Upload);
+                    exportPlayer, !isWeb && Selection.Upload);
                 var defineError = new PlatformDefinesValidationStep().Validate(preview);
                 var report = string.Join("\n", errors);
                 if (defineError != null) report += "\n" + defineError;

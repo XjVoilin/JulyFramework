@@ -70,7 +70,10 @@ namespace July.Release.Editor
             finally
             {
                 if (changedTemplate)
+                {
                     PlayerSettings.WebGL.template = originalTemplate;
+                    AssetDatabase.SaveAssets();
+                }
             }
 
             if (report == null || report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)

@@ -18,11 +18,14 @@ namespace July.Release.Editor
 
         public bool BuildBundles => !CustomSteps || AssetBundles;
         public bool ExportPlayer => Mode == ReleaseBuildMode.Full && (!CustomSteps || MiniGame);
+        public bool ShouldExportPlayer(string platform)
+            => (platform == PlatformKeys.Web || Mode == ReleaseBuildMode.Full) && (!CustomSteps || MiniGame);
 
         public void ApplyTo(BuildContext context)
         {
-            context.AOTBackupVersion = Mode == ReleaseBuildMode.HotUpdate ? AotBaseline : null;
-            context.CoreVersion = Mode == ReleaseBuildMode.Full ? context.PlanVersion : AotBaseline;
+            var isFull = context.Platform == PlatformKeys.Web || Mode == ReleaseBuildMode.Full;
+            context.AOTBackupVersion = isFull ? null : AotBaseline;
+            context.CoreVersion = isFull ? context.PlanVersion : AotBaseline;
             context.IsQABuild = QA;
             if (QA)
                 context.CoreVersion = context.PlanVersion = BuildUtils.QAPlanVersion;
@@ -33,7 +36,7 @@ namespace July.Release.Editor
         public List<BuildStep> CreateSteps(string platform)
         {
             if (platform == PlatformKeys.Web)
-                return PipelinePresets.WebBuild(BuildBundles, ExportPlayer);
+                return PipelinePresets.WebBuild(BuildBundles, !CustomSteps || MiniGame);
 
             return Mode == ReleaseBuildMode.Full
                 ? PipelinePresets.FullBuild(!CustomSteps || HybridCLR, BuildBundles, Upload, ExportPlayer)

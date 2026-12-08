@@ -116,6 +116,25 @@ namespace July.Release.Tests
                 "WebPlayerBuildStep",
             }, steps.Select(s => s.GetType().Name));
 
+            // Even when Mode is HotUpdate (e.g. switched from a mini-game platform), Web still builds full player and sets CoreVersion = PlanVersion.
+            selection.Mode = ReleaseBuildMode.HotUpdate;
+            selection.AotBaseline = "0.9.0";
+            var hotModeSteps = selection.CreateSteps(PlatformKeys.Web);
+            CollectionAssert.AreEqual(new[]
+            {
+                "ReleaseConfigurationStep",
+                "PlatformDefinesValidationStep",
+                "AssetBundleBuildStep",
+                "WebPlayerBuildStep",
+            }, hotModeSteps.Select(s => s.GetType().Name));
+            Assert.IsTrue(selection.ShouldExportPlayer(PlatformKeys.Web));
+
+            var webContext = new BuildContext { Platform = PlatformKeys.Web, PlanVersion = "1.2.3" };
+            selection.ApplyTo(webContext);
+            Assert.IsNull(webContext.AOTBackupVersion);
+            Assert.AreEqual("1.2.3", webContext.CoreVersion);
+            Assert.IsNull(webContext.Validate());
+
             selection.CustomSteps = true;
             selection.AssetBundles = false;
             selection.MiniGame = true;

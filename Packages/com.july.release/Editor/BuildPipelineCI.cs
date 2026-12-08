@@ -269,7 +269,7 @@ namespace July.Release.Editor
             var result = new July.Build.BuildRunner(new July.Build.UnityBuildHost())
                 .Run(ctx, steps);
 
-            ReleaseBuildReport.Save(ctx, result, buildType, HasFlag("-uploadCdn"));
+            ReleaseBuildReport.Save(ctx, result, buildType, ctx.Platform != PlatformKeys.Web && HasFlag("-uploadCdn"));
 
             if (result.Succeeded)
             {
