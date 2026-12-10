@@ -1,0 +1,19 @@
+{
+    "name": "July.TalentTree.Editor",
+    "rootNamespace": "July.TalentTree.Editor",
+    "references": [
+        "July.TalentTree",
+        "July.TalentTree.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

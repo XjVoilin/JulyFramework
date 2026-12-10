@@ -1,0 +1,13 @@
+{
+  "name": "com.july.talenttree",
+  "version": "0.1.0",
+  "displayName": "July Talent Tree",
+  "description": "Reusable talent tree core, UGUI graph canvas, and layout editor for Unity.",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.unity.ugui": "1.0.0"
+  },
+  "author": {
+    "name": "July"
+  }
+}

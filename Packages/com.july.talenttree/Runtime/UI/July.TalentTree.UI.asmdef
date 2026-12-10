@@ -1,0 +1,17 @@
+{
+    "name": "July.TalentTree.UI",
+    "rootNamespace": "July.TalentTree.UI",
+    "references": [
+        "July.TalentTree",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
