@@ -7,9 +7,9 @@ using System.Security.Cryptography;
 namespace July.AssetCheck
 {
     // 集合级只读检查；调用方决定输入集合，不自行扩展目录或应用忽略。
-    internal static class AssetContentDuplicates
+    public static class AssetContentDuplicates
     {
-        internal static IEnumerable<bool> Check(IEnumerable<string> paths, Action<string[]> duplicate, Action<string, string> unavailable)
+        public static IEnumerable<bool> Check(IEnumerable<string> paths, Action<string[]> duplicate, Action<string, string> unavailable)
         {
             var sizes = new Dictionary<long, List<string>>();
             foreach (var path in paths.Distinct(StringComparer.Ordinal))

@@ -431,7 +431,6 @@ namespace July.AssetCheck.Tests
             {
                 window.CreateGUI();
                 Assert.That(window.rootVisualElement.Q("resource-check-page").Query<UnityEngine.UIElements.Button>(className: "type-tab").ToList().Count, Is.EqualTo(7));
-                Assert.That(window.rootVisualElement.Q("bundle-resource-types").Query<UnityEngine.UIElements.Button>(className: "type-tab").ToList().Count, Is.EqualTo(8));
                 foreach (var entry in AssetCheckCatalog.Entries)
                     Assert.That(AssetCheckStandardsView.Build(entry.Kind, AssetCheckSettings.CreateDefault(), _ => { }), Is.Not.Null);
             }

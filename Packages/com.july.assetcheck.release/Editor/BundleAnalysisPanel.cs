@@ -11,7 +11,7 @@ using July.Release.Editor;
 
 namespace July.AssetCheck
 {
-    internal sealed class BundleAnalysisPanel : VisualElement, IDisposable
+    internal sealed class BundleAnalysisPanel : VisualElement, IAssetCheckToolPage
     {
         private readonly Func<AssetCheckWorkspace> _workspace;
         private readonly Action _changed;
@@ -52,14 +52,16 @@ namespace July.AssetCheck
         private string _selectedPack;
         private bool _rebinding;
         internal BundleInspectionSession Session { get; private set; }
-        internal bool Running => BundleAnalysisBuildQueue.Running || (Session != null && Session.Running);
+        public VisualElement Root => this;
+        public bool Running => BundleAnalysisBuildQueue.Running || (Session != null && Session.Running);
+        public void Activate() { }
 
         internal BundleAnalysisPanel(Func<AssetCheckWorkspace> workspace, Action changed)
         {
             _workspace = workspace; _changed = changed; name = "bundle-analysis-page";
             _cache = new BundleAnalysisCache(_workspace().ProjectDirectory);
             AddToClassList("bundle-analysis"); AddToClassList(EditorGUIUtility.isProSkin ? "analysis-dark" : "analysis-light");
-            styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.july.assetcheck/Editor/Analysis/BundleAnalysisPanel.uss"));
+            styleSheets.Add(AssetDatabase.LoadAssetAtPath<StyleSheet>("Packages/com.july.assetcheck.release/Editor/BundleAnalysisPanel.uss"));
             style.flexGrow = 1; style.minHeight = 0;
             RegisterCallback<GeometryChangedEvent>(evt => EnableInClassList("analysis-compact", evt.newRect.height < 680));
             var heading = new VisualElement { name = "analysis-heading" };
@@ -300,7 +302,7 @@ namespace July.AssetCheck
             _build.SetEnabled(!Running && !_workspace().ConfigurationChanged && _target.choices.Count > 0);
         }
 
-        internal void Pump()
+        public void Pump()
         {
             if (Session == null || !Session.Running) return; var deadline = EditorApplication.timeSinceStartup + .008;
             do { Session.Step(); } while (Session.Running && EditorApplication.timeSinceStartup < deadline);
@@ -309,7 +311,7 @@ namespace July.AssetCheck
             if (!Running && _selectedResource != null) InspectResource(_selectedResource);
             _changed();
         }
-        internal void SynchronizeSettings()
+        public void SynchronizeSettings()
         {
             var settings = _workspace().Settings; _minimum.SetValueWithoutNotify(settings.minBundleBytes / 1024); _maximum.SetValueWithoutNotify(settings.maxBundleBytes / 1048576f);
             Rebuild(); _read.SetEnabled(!Running && !_workspace().ConfigurationChanged); RefreshBuildControls(); _standards.SetEnabled(!Running && !_workspace().ConfigurationChanged);

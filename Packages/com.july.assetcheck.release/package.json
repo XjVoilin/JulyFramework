@@ -1,0 +1,15 @@
+{
+  "name": "com.july.assetcheck.release",
+  "version": "0.1.0",
+  "displayName": "July Asset Check - Release",
+  "description": "July Asset Check 的 YooAsset / July Release 打包分析扩展，提供 .report 与 .sizes.json 报告分析、历史对比及独立分析 AB 构建。",
+  "unity": "2022.3",
+  "dependencies": {
+    "com.july.assetcheck": "0.9.0",
+    "com.july.logging": "0.1.0",
+    "com.july.release": "0.6.2"
+  },
+  "author": {
+    "name": "July"
+  }
+}

@@ -203,8 +203,12 @@ namespace July.AssetCheck.Tests
             {
                 Issue(a.Resources.Single(), "1"); var original = a.Resources.Single().Checks.Single().Issues.Single();
                 var check = new BundleResourceCheck { Kind = AssetCheckKind.Texture, Complete = true };
-                check.Issues.Add(original.ForTargets(new[] { "WebGL" }, false, true));
-                check.Issues.Add(original.ForTargets(new[] { "MiniGame" }, false, true)); b.Resources.Single().Checks.Add(check);
+                check.Issues.Add(new AssetCheckIssue(original.AssetPath, original.TargetId, original.Kind, original.RuleId,
+                    original.Problem, original.Actual, original.Expected, original.CanFix, false, original.ResourceName,
+                    original.LocalId, new[] { "WebGL" }, original.Location, true, original.PropertyPath));
+                check.Issues.Add(new AssetCheckIssue(original.AssetPath, original.TargetId, original.Kind, original.RuleId,
+                    original.Problem, original.Actual, original.Expected, original.CanFix, false, original.ResourceName,
+                    original.LocalId, new[] { "MiniGame" }, original.Location, true, original.PropertyPath)); b.Resources.Single().Checks.Add(check);
                 Assert.IsFalse(new BundleAnalysisComparison(a, b).Resources.Single().Changed);
                 check.Issues.RemoveAt(1);
                 check.Issues.Add(new AssetCheckIssue(original.AssetPath, original.TargetId, original.Kind, original.RuleId,

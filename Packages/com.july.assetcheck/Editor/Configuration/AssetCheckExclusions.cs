@@ -7,14 +7,14 @@ using UnityEngine;
 namespace July.AssetCheck
 {
     // 每次操作重新解析文件夹 GUID，使忽略记录随目录移动和改名保持有效。
-    internal sealed class AssetCheckExclusions
+    public sealed class AssetCheckExclusions
     {
         private readonly HashSet<string> _ids;
         private readonly string[] _folders;
         private readonly string[] _historicalFolders;
-        internal int UnresolvedHistoricalRecords { get; }
+        public int UnresolvedHistoricalRecords { get; }
 
-        internal AssetCheckExclusions(AssetCheckSettings settings)
+        public AssetCheckExclusions(AssetCheckSettings settings)
         {
             _ids = new HashSet<string>(settings.ignoredAssets.Select(asset => asset.Id), StringComparer.OrdinalIgnoreCase);
             _folders = _ids.Select(id => new { Id = id, Path = AssetCheckTarget.Resolve(id) })
@@ -28,11 +28,11 @@ namespace July.AssetCheck
                     AssetCheckTarget.Resolve(asset.Id), AssetPathToGUIDOptions.OnlyExistingAssets), StringComparison.OrdinalIgnoreCase));
         }
 
-        internal bool ContainsDirectly(string id) => _ids.Contains(id);
-        internal bool Contains(string id, string path) => ContainsDirectly(id) || FindParentFolder(path) != null;
-        internal bool ContainsHistorical(string id, string reportPath) => Contains(id, reportPath) || _historicalFolders.Any(folder =>
+        public bool ContainsDirectly(string id) => _ids.Contains(id);
+        public bool Contains(string id, string path) => ContainsDirectly(id) || FindParentFolder(path) != null;
+        public bool ContainsHistorical(string id, string reportPath) => Contains(id, reportPath) || _historicalFolders.Any(folder =>
             reportPath.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
-        internal string FindParentFolder(string path) => _folders.FirstOrDefault(folder =>
+        public string FindParentFolder(string path) => _folders.FirstOrDefault(folder =>
             path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
 
         internal static string Key(AssetCheckSettings settings) => string.Join(",", settings.ignoredAssets

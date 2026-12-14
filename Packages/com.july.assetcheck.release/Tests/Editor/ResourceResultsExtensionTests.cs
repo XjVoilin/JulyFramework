@@ -180,7 +180,7 @@ namespace July.AssetCheck.Tests
             var row = _panel.Q<AssetCheckResultsView>("resource-results").Model.Files.Single();
             Assert.That(row.Data.ResolvePath(), Is.Empty); Assert.That(row.Data.Kind, Is.EqualTo(AssetCheckKind.Model));
             Assert.That(_panel.Session, Is.SameAs(session)); Assert.That(row.AllIssues.Any(issue => issue.RuleId == "model.mesh-submeshes"), Is.True);
-            Assert.That(_panel.Q<AssetCheckResultsView>("resource-results").Query<AssetCheckThumbnail>().ToList().All(preview => preview.image == null), Is.True);
+            Assert.That(_panel.Q<AssetCheckResultsView>("resource-results").Query<Image>("thumbnail").ToList().All(preview => preview.image == null), Is.True);
         }
     }
 }

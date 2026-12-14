@@ -1,0 +1,20 @@
+{
+  "name": "July.AssetCheck.Release.Editor",
+  "rootNamespace": "July.AssetCheck",
+  "references": [
+    "July.AssetCheck.Editor",
+    "July.Logging",
+    "July.Release.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

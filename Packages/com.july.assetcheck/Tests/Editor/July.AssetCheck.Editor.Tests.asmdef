@@ -3,7 +3,6 @@
   "rootNamespace": "July.AssetCheck.Tests",
   "references": [
     "July.AssetCheck.Editor",
-    "July.Release.Editor",
     "Unity.TextMeshPro"
   ],
   "includePlatforms": [

@@ -18,15 +18,11 @@ namespace July.AssetCheck.Tests
     {
         private string _root;
         private byte[] _settingsBefore;
-        private string _analysisCachePath, _analysisCacheBackup;
         private AssetCheckWindow _window;
 
         [SetUp]
         public void Setup()
         {
-            _analysisCachePath = Path.GetFullPath(new BundleAnalysisCache(Directory.GetCurrentDirectory()).DirectoryPath);
-            _analysisCacheBackup = Path.GetFullPath("Temp/BundleHistoryBackup_" + Guid.NewGuid().ToString("N"));
-            if (Directory.Exists(_analysisCachePath)) Directory.Move(_analysisCachePath, _analysisCacheBackup);
             _settingsBefore = File.Exists(AssetCheckSettingsFile.FileName) ? File.ReadAllBytes(AssetCheckSettingsFile.FileName) : null;
             _root = "Assets/__ResourceTools_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", Path.GetFileName(_root));
@@ -37,9 +33,6 @@ namespace July.AssetCheck.Tests
         {
             if (_window != null) Object.DestroyImmediate(_window);
             AssetDatabase.DeleteAsset(_root);
-            Assert.AreEqual(Path.GetFullPath("July/AssetCheck/BundleReports"), _analysisCachePath);
-            if (Directory.Exists(_analysisCachePath)) Directory.Delete(_analysisCachePath, true);
-            if (Directory.Exists(_analysisCacheBackup)) Directory.Move(_analysisCacheBackup, _analysisCachePath);
             if (_settingsBefore == null) File.Delete(AssetCheckSettingsFile.FileName);
             else File.WriteAllBytes(AssetCheckSettingsFile.FileName, _settingsBefore);
         }
@@ -174,65 +167,65 @@ namespace July.AssetCheck.Tests
                 Assert.That(File.ReadAllBytes(ignoredPaths[index]), Is.EqualTo(before[index]), ignoredPaths[index]);
         }
 
-        [UnityTest]
-        public IEnumerator ReportPageFitsWindowAndRetainsImportedSnapshotAcrossTools()
+        [Test]
+        public void RegisteredExtensionPageMountsInOrderAndCleansUpOnUnregister()
         {
-            Texture("report-view");
-            var assetPath = _root + "/report-view.png";
-            var guid = AssetDatabase.AssetPathToGUID(assetPath);
-            var report = new BundleReportData
-            {
-                Summary = new BundleReportSummary
-                {
-                    YooVersion = "2.3.12", UnityVersion = "2022.3", BuildDate = "2026/10/30 12:00:00", BuildPackageName = "Test", BuildPackageVersion = "1",
-                    BuildTarget = (int)BuildTarget.WebGL, AllBundleTotalCount = 1, AllBundleTotalSize = 100, MainAssetTotalCount = 1
-                },
-                BundleInfos = new[] { new BundleReportBundleData
-                {
-                    BundleName = "only", FileName = "only.bundle", FileSize = 100,
-                    DependBundles = Array.Empty<string>(), BundleContents = new[] { new BundleReportAssetData { AssetPath = assetPath, AssetGUID = guid } }
-                } },
-                AssetInfos = new[] { new BundleReportAssetData { AssetPath = assetPath, AssetGUID = guid, MainBundleName = "only", DependBundles = Array.Empty<string>() } }
-            };
-            var path = Path.GetFullPath("Temp/" + Guid.NewGuid().ToString("N") + ".report");
-            File.WriteAllText(path, JsonUtility.ToJson(report));
+            const string id = "test-extension-page";
+            var activated = 0;
+            var synced = 0;
+            var disposed = 0;
+            var registration = new AssetCheckToolPageRegistration(
+                id,
+                "tool-test-extension",
+                "测试扩展页",
+                order: 25,
+                hideScopeHeader: true,
+                _ => new StubToolPage(() => activated++, () => synced++, () => disposed++));
+            AssetCheckWindow.RegisterToolPage(registration);
             try
             {
                 Open();
-                _window.position = new Rect(0, 0, 1050, 600);
-                _window.SelectTool(AssetCheckWindow.ToolPage.BundleAnalysis);
-                var panel = _window.rootVisualElement.Q<BundleAnalysisPanel>();
-                panel.ImportReport(path);
-                yield return null; yield return null;
-                for (var frame = 0; panel.Running && frame < 1000; frame++) yield return null;
-                Assert.That(panel.Running, Is.False);
-                Assert.That(panel.Session.Complete, Is.True, panel.Session.Failure);
-                var list = panel.Q<MultiColumnListView>("analysis-results");
-                Assert.That(list.worldBound.height, Is.GreaterThanOrEqualTo(80));
-                Assert.That(panel.Q<Label>("analysis-status").worldBound.yMax, Is.LessThanOrEqualTo(_window.rootVisualElement.worldBound.yMax + 1));
-                Assert.That(list.itemsSource.Count, Is.EqualTo(1));
-                var session = panel.Session;
-                _window.SelectTool(AssetCheckWindow.ToolPage.PlatformCopy);
-                _window.SelectTool(AssetCheckWindow.ToolPage.BundleAnalysis);
-                Assert.That(panel.Session, Is.SameAs(session));
-                _window.SetFoldersIgnored(new[] { _root }, true);
-                Assert.That(list.itemsSource.Count, Is.EqualTo(1));
-                Assert.That(panel.Session.Resources.Length, Is.EqualTo(1));
-                Assert.That(panel.Session.Packages.Report.TotalBytes, Is.EqualTo(100));
-                panel.ShowResources(true); panel.InspectResource(session.Resources.Single());
-                yield return null; yield return null;
-                Assert.That(panel.Q<ScrollView>("analysis-inspector").worldBound.width, Is.GreaterThanOrEqualTo(280));
-                Assert.That(panel.Q<AssetCheckResultsView>("resource-results").worldBound.height, Is.GreaterThanOrEqualTo(80));
-                Assert.That(panel.Q<Button>("analysis-check-directory"), Is.Null);
-                Assert.That(_window.FolderOperationRunning, Is.False);
-                Assert.That(_window.rootVisualElement.Q<ObjectField>("shared-scope").parent.style.display.value, Is.EqualTo(DisplayStyle.None));
-                File.Delete(path);
-                var sharedSettings = _window.rootVisualElement.Q<ToolbarMenu>("shared-settings");
-                sharedSettings.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "重新加载配置").Execute();
-                Assert.That(panel.Session, Is.SameAs(session));
-                Assert.That(panel.Q<Button>("analyze-report").enabledInHierarchy, Is.True);
+                var root = _window.rootVisualElement;
+                var button = root.Q<Button>("tool-test-extension");
+                Assert.That(button, Is.Not.Null);
+                var toolbarButtons = button.parent.Children().OfType<Button>().Select(item => item.name).ToList();
+                Assert.That(toolbarButtons.IndexOf("tool-test-extension"), Is.GreaterThan(toolbarButtons.IndexOf("tool-copy")));
+                Assert.That(toolbarButtons.IndexOf("tool-test-extension"), Is.LessThan(toolbarButtons.IndexOf("tool-player-build")));
+                _window.SelectTool(id);
+                Assert.That(activated, Is.EqualTo(1));
+                Assert.That(synced, Is.GreaterThanOrEqualTo(1));
+                Assert.That(root.Q<ObjectField>("shared-scope").parent.style.display.value, Is.EqualTo(DisplayStyle.None));
+                var disposedBeforeClose = disposed;
+                Object.DestroyImmediate(_window);
+                _window = null;
+                Assert.That(disposed, Is.EqualTo(disposedBeforeClose + 1));
             }
-            finally { File.Delete(path); }
+            finally
+            {
+                AssetCheckWindow.UnregisterToolPage(id);
+            }
+
+            Open();
+            Assert.That(_window.rootVisualElement.Q<Button>("tool-test-extension"), Is.Null);
+        }
+
+        private sealed class StubToolPage : IAssetCheckToolPage
+        {
+            private readonly Action _onActivate, _onSync, _onDispose;
+            public VisualElement Root { get; } = new VisualElement { name = "stub-extension-root" };
+            public bool Running => false;
+
+            public StubToolPage(Action onActivate, Action onSync, Action onDispose)
+            {
+                _onActivate = onActivate;
+                _onSync = onSync;
+                _onDispose = onDispose;
+            }
+
+            public void Activate() => _onActivate();
+            public void Pump() { }
+            public void SynchronizeSettings() => _onSync();
+            public void Dispose() => _onDispose();
         }
 
         private void Open()

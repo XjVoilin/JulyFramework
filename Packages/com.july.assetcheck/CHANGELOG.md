@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 - 2026-12-14
+
+- Remove the hard dependency on `com.july.release` (and transitively YooAsset / HybridCLR) so standalone WebGL and non-YooAsset projects can install `com.july.assetcheck` cleanly.
+- Extract YooAsset / July Release bundle analysis ("打包分析") into the optional adapter package `com.july.assetcheck.release`.
+- Add public tool-page extension APIs (`AssetCheckWindow.RegisterToolPage`, `IAssetCheckToolPage`, `AssetCheckToolPageRegistration`, `AssetCheckToolPageContext`) and expose core read-only check execution and results view primitives for adapter packages.
+
 ## Unreleased
 
 - Check WebGL and MiniGame audio sample-rate overrides against the project standard and allow explicit BGM/SFX usage labels with configurable load types.

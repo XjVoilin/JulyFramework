@@ -12,20 +12,24 @@ namespace July.AssetCheck
 {
     public sealed class AssetCheckWindow : EditorWindow
     {
-        internal enum ToolPage { ResourceCheck, PlatformCopy, BundleAnalysis, FontCheck, PlayerBuildAnalysis }
+        public enum ToolPage { ResourceCheck, PlatformCopy, FontCheck, PlayerBuildAnalysis, Extension }
+        private static readonly List<AssetCheckToolPageRegistration> RegisteredToolPages = new List<AssetCheckToolPageRegistration>();
         private AssetCheckWorkspace _workspace;
         private AssetCheckKind _kind;
         private ObjectField _scope;
         private VisualElement _checkPage;
         private VisualElement _scopeHeader;
         private WebGLPlatformSettingsCopyPanel _copyPage;
-        private BundleAnalysisPanel _analysisPage;
         private FontCheckPanel _fontPage;
         private PlayerBuildAnalysisPanel _playerBuildPage;
+        private readonly List<AssetCheckToolPageRegistration> _activeRegistrations = new List<AssetCheckToolPageRegistration>();
+        private readonly Dictionary<string, IAssetCheckToolPage> _extensionPages = new Dictionary<string, IAssetCheckToolPage>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Button> _extensionTools = new Dictionary<string, Button>(StringComparer.Ordinal);
         private Button _playerBuildTool;
         private Button _fontTool;
-        private Button _checkTool, _copyTool, _analysisTool;
+        private Button _checkTool, _copyTool;
         [SerializeField] private ToolPage _tool;
+        [SerializeField] private string _extensionToolId;
         private AssetCheckOverview _overview;
         private Label _status;
         private Label _error;
@@ -66,8 +70,41 @@ namespace July.AssetCheck
             _workspace.StartScan();
         });
 
-        internal bool FolderOperationRunning => (_workspace != null && _workspace.Running) || (_copyPage != null && _copyPage.Running) || (_analysisPage != null && _analysisPage.Running) || (_fontPage != null && _fontPage.Running);
-        internal void SetFoldersIgnored(string[] paths, bool ignored) => RunUi(() => _workspace.SetFoldersIgnored(paths, ignored));
+        public static void RegisterToolPage(AssetCheckToolPageRegistration registration)
+        {
+            if (registration == null) throw new ArgumentNullException(nameof(registration));
+            RegisteredToolPages.RemoveAll(existing => string.Equals(existing.Id, registration.Id, StringComparison.Ordinal));
+            RegisteredToolPages.Add(registration);
+            RegisteredToolPages.Sort((left, right) =>
+            {
+                var order = left.Order.CompareTo(right.Order);
+                return order != 0 ? order : string.CompareOrdinal(left.Id, right.Id);
+            });
+        }
+
+        public static bool UnregisterToolPage(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            return RegisteredToolPages.RemoveAll(existing => string.Equals(existing.Id, id, StringComparison.Ordinal)) > 0;
+        }
+
+        public bool FolderOperationRunning => (_workspace != null && _workspace.Running) || (_copyPage != null && _copyPage.Running) || (_fontPage != null && _fontPage.Running) || AnyExtensionRunning(null);
+        public void SetFoldersIgnored(string[] paths, bool ignored) => RunUi(() => _workspace.SetFoldersIgnored(paths, ignored));
+
+        private bool AnyExtensionRunning(string excludeId)
+        {
+            foreach (var pair in _extensionPages)
+                if (!string.Equals(pair.Key, excludeId, StringComparison.Ordinal) && pair.Value.Running) return true;
+            return false;
+        }
+
+        private void DisposeExtensionPages()
+        {
+            foreach (var page in _extensionPages.Values) page.Dispose();
+            _extensionPages.Clear();
+            _extensionTools.Clear();
+            _activeRegistrations.Clear();
+        }
 
         private void OnEnable()
         {
@@ -80,8 +117,7 @@ namespace July.AssetCheck
             EditorApplication.update -= Pump;
             _fontPage?.Dispose();
             _fontPage = null;
-            _analysisPage?.Dispose();
-            _analysisPage = null;
+            DisposeExtensionPages();
             _copyPage?.Dispose();
             _copyPage = null;
             if (_workspace != null)
@@ -110,7 +146,7 @@ namespace July.AssetCheck
                 while (_workspace.Running && EditorApplication.timeSinceStartup < deadline);
             }
             _copyPage?.Pump();
-            _analysisPage?.Pump();
+            foreach (var page in _extensionPages.Values) page.Pump();
             _fontPage?.Pump();
             RefreshSharedControls();
             if (_refreshRequested && now >= _nextRefresh)
@@ -124,10 +160,15 @@ namespace July.AssetCheck
         {
             _fontPage?.Dispose();
             _fontPage = null;
-            _analysisPage?.Dispose();
-            _analysisPage = null;
+            DisposeExtensionPages();
             _copyPage?.Dispose();
             _copyPage = null;
+            _activeRegistrations.AddRange(RegisteredToolPages);
+            if (_tool == ToolPage.Extension && !_activeRegistrations.Any(reg => string.Equals(reg.Id, _extensionToolId, StringComparison.Ordinal)))
+            {
+                _tool = ToolPage.ResourceCheck;
+                _extensionToolId = null;
+            }
             var shell = rootVisualElement;
             shell.Clear();
             shell.AddToClassList("asset-check");
@@ -226,13 +267,23 @@ namespace July.AssetCheck
             {
                 _copyPage = new WebGLPlatformSettingsCopyPanel(() => _workspace, CopyStateChanged);
                 shell.Add(_copyPage);
-                _analysisPage = new BundleAnalysisPanel(() => _workspace, RequestRefresh);
-                shell.Add(_analysisPage);
+                var context = new AssetCheckToolPageContext(() => _workspace, RequestRefresh);
+                foreach (var registration in _activeRegistrations)
+                {
+                    var page = registration.CreatePage(context);
+                    if (page == null || page.Root == null)
+                        throw new InvalidOperationException("扩展工具页返回了空实例或空根节点：" + registration.Id);
+                    _extensionPages.Add(registration.Id, page);
+                    shell.Add(page.Root);
+                }
                 _fontPage = new FontCheckPanel(() => _workspace, RequestRefresh);
                 shell.Add(_fontPage);
                 _playerBuildPage = new PlayerBuildAnalysisPanel();
                 shell.Add(_playerBuildPage);
                 if (_tool == ToolPage.FontCheck) _fontPage.Activate();
+                else if (_tool == ToolPage.PlayerBuildAnalysis) _playerBuildPage.Activate();
+                else if (_tool == ToolPage.Extension && _extensionToolId != null && _extensionPages.TryGetValue(_extensionToolId, out var activePage))
+                    activePage.Activate();
             }
             shell.Add(_error);
             Refresh();
@@ -258,14 +309,25 @@ namespace July.AssetCheck
             var tools = new Toolbar();
             _checkTool = new Button(() => SelectTool(ToolPage.ResourceCheck)) { name = "tool-check", text = "资源检查" };
             _copyTool = new Button(() => SelectTool(ToolPage.PlatformCopy)) { name = "tool-copy", text = "平台配置复制" };
-            tools.Add(_checkTool);
-            tools.Add(_copyTool);
-            _analysisTool = new Button(() => SelectTool(ToolPage.BundleAnalysis)) { name = "tool-analysis", text = "打包分析" };
-            tools.Add(_analysisTool);
             _playerBuildTool = new Button(() => SelectTool(ToolPage.PlayerBuildAnalysis)) { name = "tool-player-build", text = "构建资源大小" };
-            tools.Add(_playerBuildTool);
             _fontTool = new Button(() => SelectTool(ToolPage.FontCheck)) { name = "tool-font", text = "字体检查" };
-            tools.Add(_fontTool);
+            var toolButtons = new List<(int Order, int Sequence, Button Button)>
+            {
+                (10, 0, _checkTool),
+                (20, 1, _copyTool),
+                (30, 2, _playerBuildTool),
+                (40, 3, _fontTool)
+            };
+            var sequence = toolButtons.Count;
+            foreach (var registration in _activeRegistrations)
+            {
+                var id = registration.Id;
+                var button = new Button(() => SelectTool(id)) { name = registration.ButtonName, text = registration.Label };
+                _extensionTools.Add(id, button);
+                toolButtons.Add((registration.Order, sequence++, button));
+            }
+            foreach (var entry in toolButtons.OrderBy(item => item.Order).ThenBy(item => item.Sequence))
+                tools.Add(entry.Button);
             tools.Add(new VisualElement { style = { flexGrow = 1 } });
             _settingsMenu = new ToolbarMenu { name = "shared-settings", text = "设置", tooltip = "配置文件、本地报告与重新加载" };
             _settingsMenu.AddToClassList("settings-action");
@@ -282,16 +344,30 @@ namespace July.AssetCheck
             shell.Add(tools);
         }
 
-        internal void SelectTool(ToolPage tool)
+        public void SelectTool(ToolPage tool)
         {
             RequireIdle();
+            if (tool == ToolPage.Extension)
+                throw new ArgumentException("请选择具体的扩展工具页标识。", nameof(tool));
             _tool = tool;
+            _extensionToolId = null;
             if (tool == ToolPage.FontCheck) _fontPage?.Activate();
             if (tool == ToolPage.PlayerBuildAnalysis) _playerBuildPage?.Activate();
             RefreshSharedControls();
         }
 
-        internal void SetScope(string path)
+        public void SelectTool(string extensionPageId)
+        {
+            RequireIdle();
+            if (string.IsNullOrEmpty(extensionPageId) || !_extensionPages.TryGetValue(extensionPageId, out var page))
+                throw new InvalidOperationException("未找到已注册的扩展工具页：" + extensionPageId);
+            _tool = ToolPage.Extension;
+            _extensionToolId = extensionPageId;
+            page.Activate();
+            RefreshSharedControls();
+        }
+
+        public void SetScope(string path)
         {
             RequireIdle();
             AssetCheckSettings.ValidateScope(path);
@@ -317,18 +393,25 @@ namespace July.AssetCheck
         {
             var ready = _workspace != null;
             var idle = ready && !FolderOperationRunning;
-            _scopeHeader.style.display = _tool == ToolPage.BundleAnalysis || _tool == ToolPage.FontCheck || _tool == ToolPage.PlayerBuildAnalysis ? DisplayStyle.None : DisplayStyle.Flex;
+            var activeExtension = _tool == ToolPage.Extension && _extensionToolId != null
+                ? _activeRegistrations.FirstOrDefault(reg => string.Equals(reg.Id, _extensionToolId, StringComparison.Ordinal))
+                : null;
+            if (_tool == ToolPage.Extension && activeExtension == null)
+            {
+                _tool = ToolPage.ResourceCheck;
+                _extensionToolId = null;
+            }
+            _scopeHeader.style.display = _tool == ToolPage.FontCheck || _tool == ToolPage.PlayerBuildAnalysis ||
+                (activeExtension != null && activeExtension.HideScopeHeader) ? DisplayStyle.None : DisplayStyle.Flex;
             _scope.SetEnabled(idle);
             _selection.SetEnabled(idle);
             _allAssets.SetEnabled(idle);
             _checkTool.SetEnabled(idle);
             _copyTool.SetEnabled(idle && _copyPage != null);
-            _analysisTool.SetEnabled(idle && _analysisPage != null);
             _fontTool.SetEnabled(idle && _fontPage != null);
             _playerBuildTool.SetEnabled(idle && _playerBuildPage != null);
             _checkTool.style.unityFontStyleAndWeight = _tool == ToolPage.ResourceCheck ? FontStyle.Bold : FontStyle.Normal;
             _copyTool.style.unityFontStyleAndWeight = _tool == ToolPage.PlatformCopy ? FontStyle.Bold : FontStyle.Normal;
-            _analysisTool.style.unityFontStyleAndWeight = _tool == ToolPage.BundleAnalysis ? FontStyle.Bold : FontStyle.Normal;
             _fontTool.style.unityFontStyleAndWeight = _tool == ToolPage.FontCheck ? FontStyle.Bold : FontStyle.Normal;
             _playerBuildTool.style.unityFontStyleAndWeight = _tool == ToolPage.PlayerBuildAnalysis ? FontStyle.Bold : FontStyle.Normal;
             _checkPage.style.display = _tool == ToolPage.ResourceCheck || _copyPage == null ? DisplayStyle.Flex : DisplayStyle.None;
@@ -336,12 +419,22 @@ namespace July.AssetCheck
             if (_copyPage != null)
             {
                 _copyPage.style.display = _tool == ToolPage.PlatformCopy ? DisplayStyle.Flex : DisplayStyle.None;
-                _copyPage.SetEnabled(ready && !_workspace.Running && (_analysisPage == null || !_analysisPage.Running) && (_fontPage == null || !_fontPage.Running));
+                _copyPage.SetEnabled(ready && !_workspace.Running && (_fontPage == null || !_fontPage.Running) && !AnyExtensionRunning(null));
             }
-            if (_analysisPage != null)
+            foreach (var registration in _activeRegistrations)
             {
-                _analysisPage.style.display = _tool == ToolPage.BundleAnalysis ? DisplayStyle.Flex : DisplayStyle.None;
-                _analysisPage.SetEnabled(ready && !_workspace.Running && (_copyPage == null || !_copyPage.Running) && (_fontPage == null || !_fontPage.Running));
+                var isSelected = activeExtension == registration;
+                if (_extensionTools.TryGetValue(registration.Id, out var button))
+                {
+                    button.SetEnabled(idle && _extensionPages.ContainsKey(registration.Id));
+                    button.style.unityFontStyleAndWeight = isSelected ? FontStyle.Bold : FontStyle.Normal;
+                }
+                if (_extensionPages.TryGetValue(registration.Id, out var page))
+                {
+                    page.Root.style.display = isSelected ? DisplayStyle.Flex : DisplayStyle.None;
+                    page.Root.SetEnabled(ready && !_workspace.Running && (_copyPage == null || !_copyPage.Running) &&
+                        (_fontPage == null || !_fontPage.Running) && !AnyExtensionRunning(registration.Id));
+                }
             }
             if (_playerBuildPage != null)
             {
@@ -351,7 +444,7 @@ namespace July.AssetCheck
             if (_fontPage != null)
             {
                 _fontPage.style.display = _tool == ToolPage.FontCheck ? DisplayStyle.Flex : DisplayStyle.None;
-                _fontPage.SetEnabled(ready && !_workspace.Running && (_copyPage == null || !_copyPage.Running) && (_analysisPage == null || !_analysisPage.Running));
+                _fontPage.SetEnabled(ready && !_workspace.Running && (_copyPage == null || !_copyPage.Running) && !AnyExtensionRunning(null));
             }
         }
 
@@ -461,7 +554,7 @@ namespace July.AssetCheck
             var ready = _workspace != null;
             var idle = ready && !FolderOperationRunning;
             _copyPage?.SynchronizeSettings();
-            _analysisPage?.SynchronizeSettings();
+            foreach (var page in _extensionPages.Values) page.SynchronizeSettings();
             _fontPage?.SynchronizeSettings();
             _refreshRequested = false;
             RefreshSharedControls();

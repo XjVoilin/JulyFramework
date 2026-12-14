@@ -8,12 +8,12 @@ using Object = UnityEngine.Object;
 
 namespace July.AssetCheck
 {
-    internal static class AssetCheckLocator
+    public static class AssetCheckLocator
     {
         internal static Object FindSubAsset(string path, long localId) => AssetDatabase.LoadAllAssetsAtPath(path)
             .FirstOrDefault(asset => AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string _, out long id) && id == localId);
 
-        internal static void Locate(AssetCheckIssue issue, bool current)
+        public static void Locate(AssetCheckIssue issue, bool current)
         {
             var path = AssetCheckTarget.Resolve(issue.TargetId);
             Locate(path, current ? issue.ObjectLocation : null, issue.LocalId);
@@ -41,7 +41,7 @@ namespace July.AssetCheck
             Select(target);
         }
 
-        internal static void Locate(string path)
+        public static void Locate(string path)
         {
             if (AssetCheckTarget.IsProjectFile(path))
             {

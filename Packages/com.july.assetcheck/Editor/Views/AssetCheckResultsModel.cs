@@ -7,31 +7,31 @@ using UnityEditor;
 
 namespace July.AssetCheck
 {
-    internal enum AssetCheckSort { FileName, Problem, Actual, Expected, Size }
+    public enum AssetCheckSort { FileName, Problem, Actual, Expected, Size }
 
     // 展示输入不拥有扫描生命周期；身份不再从第一条问题推导。
-    internal sealed class AssetCheckFileData
+    public sealed class AssetCheckFileData
     {
-        internal string Id, Path, Status, Note;
-        internal AssetCheckKind? Kind;
-        internal AssetCheckIssue[] Issues = Array.Empty<AssetCheckIssue>();
-        internal bool Complete, Unverified, Candidate;
-        internal Func<string> ResolvePath;
-        internal long? SizeBytes;
-        internal bool SizePartial;
-        internal string SizeNote;
+        public string Id, Path, Status, Note;
+        public AssetCheckKind? Kind;
+        public AssetCheckIssue[] Issues = Array.Empty<AssetCheckIssue>();
+        public bool Complete, Unverified, Candidate;
+        public Func<string> ResolvePath;
+        public long? SizeBytes;
+        public bool SizePartial;
+        public string SizeNote;
     }
 
-    internal sealed class AssetCheckFileRow
+    public sealed class AssetCheckFileRow
     {
-        internal readonly AssetCheckFileData Data;
-        internal string Id => Data.Id;
-        internal string Path => Data.Path;
-        internal string Name => System.IO.Path.GetFileName(Path);
-        internal readonly AssetCheckIssue[] AllIssues, VisibleIssues;
-        internal bool HasProblem => AllIssues.Any(issue => issue.HasProblem);
-        internal bool HasUnverified => Data.Unverified || AllIssues.Any(issue => issue.Unverified);
-        internal string DirectoryLabel => (System.IO.Path.GetDirectoryName(Path) ?? "").Replace('\\', '/');
+        public readonly AssetCheckFileData Data;
+        public string Id => Data.Id;
+        public string Path => Data.Path;
+        public string Name => System.IO.Path.GetFileName(Path);
+        public readonly AssetCheckIssue[] AllIssues, VisibleIssues;
+        public bool HasProblem => AllIssues.Any(issue => issue.HasProblem);
+        public bool HasUnverified => Data.Unverified || AllIssues.Any(issue => issue.Unverified);
+        public string DirectoryLabel => (System.IO.Path.GetDirectoryName(Path) ?? "").Replace('\\', '/');
         internal AssetCheckFileRow(AssetCheckFileData data, string rule)
         {
             Data = data; AllIssues = data.Issues;
@@ -39,34 +39,34 @@ namespace July.AssetCheck
         }
     }
 
-    internal sealed class AssetCheckDisplayRow
+    public sealed class AssetCheckDisplayRow
     {
-        internal AssetCheckFileRow File;
-        internal AssetCheckIssue Issue;
-        internal bool UnknownHeader;
-        internal bool IsFile => File != null && Issue == null;
-        internal IEnumerable<AssetCheckIssue> Issues => Issue != null ? new[] { Issue } : File.VisibleIssues;
+        public AssetCheckFileRow File;
+        public AssetCheckIssue Issue;
+        public bool UnknownHeader;
+        public bool IsFile => File != null && Issue == null;
+        public IEnumerable<AssetCheckIssue> Issues => Issue != null ? new[] { Issue } : File.VisibleIssues;
     }
 
     // 视图状态使用资源标识保存，不依赖排序或筛选后的列表索引。
-    internal sealed class AssetCheckResultsModel
+    public sealed class AssetCheckResultsModel
     {
         private AssetCheckReport _report;
         private int _revision = -1;
         private object _source, _category;
         private string _search = "", _status = "全部";
         private AssetCheckFileData[] _entries = Array.Empty<AssetCheckFileData>();
-        internal string Rule { get; private set; }
-        internal AssetCheckSort Sort = AssetCheckSort.FileName;
-        internal bool Descending, ShowUnknown;
-        internal readonly HashSet<string> Selected = new HashSet<string>();
-        internal readonly HashSet<string> Expanded = new HashSet<string>();
-        internal List<AssetCheckFileRow> Files { get; private set; } = new List<AssetCheckFileRow>();
-        internal List<AssetCheckDisplayRow> Rows { get; private set; } = new List<AssetCheckDisplayRow>();
-        internal IEnumerable<AssetCheckIssue> AllIssues => _entries.SelectMany(entry => entry.Issues);
-        internal int UnknownFiles => Files.Count(file => !file.HasProblem && file.HasUnverified);
-        internal int TotalAttentionFiles => _entries.Length;
-        internal bool CanModify => _report != null && !_report.IsSnapshot && _report.Complete && !_report.Stale &&
+        public string Rule { get; private set; }
+        public AssetCheckSort Sort = AssetCheckSort.FileName;
+        public bool Descending, ShowUnknown;
+        public readonly HashSet<string> Selected = new HashSet<string>();
+        public readonly HashSet<string> Expanded = new HashSet<string>();
+        public List<AssetCheckFileRow> Files { get; private set; } = new List<AssetCheckFileRow>();
+        public List<AssetCheckDisplayRow> Rows { get; private set; } = new List<AssetCheckDisplayRow>();
+        public IEnumerable<AssetCheckIssue> AllIssues => _entries.SelectMany(entry => entry.Issues);
+        public int UnknownFiles => Files.Count(file => !file.HasProblem && file.HasUnverified);
+        public int TotalAttentionFiles => _entries.Length;
+        public bool CanModify => _report != null && !_report.IsSnapshot && _report.Complete && !_report.Stale &&
             !_report.Cancelled && _report.Failure == null;
         internal string FilterDescription => $"当前筛选 {Files.Count} / 全部 {TotalAttentionFiles} 个文件（含折叠项）";
 
@@ -83,7 +83,7 @@ namespace July.AssetCheck
                 }).ToArray());
         }
 
-        internal bool BindFiles(object source, object category, int revision, AssetCheckFileData[] files)
+        public bool BindFiles(object source, object category, int revision, AssetCheckFileData[] files)
         {
             _report = null;
             if (!ReferenceEquals(_source, source) || !Equals(_category, category))
@@ -101,14 +101,14 @@ namespace July.AssetCheck
             _entries = read(); Selected.Clear(); Rebuild(); return true;
         }
 
-        internal void Query(string search, string status)
+        public void Query(string search, string status)
         {
             search = search ?? "";
             if (_search == search && _status == status) return;
             _search = search; _status = status; Selected.Clear(); Rebuild();
         }
 
-        internal void Filter(string rule)
+        public void Filter(string rule)
         {
             Rule = rule;
             Selected.Clear();
@@ -134,7 +134,7 @@ namespace July.AssetCheck
                  _status == "通过" && passed);
         }
 
-        internal void SortBy(AssetCheckSort column)
+        public void SortBy(AssetCheckSort column)
         {
             Descending = Sort == column ? !Descending : column == AssetCheckSort.Size;
             Sort = column;
@@ -166,13 +166,13 @@ namespace July.AssetCheck
                     Rows.Add(new AssetCheckDisplayRow { File = file, Issue = issue });
         }
 
-        internal void Toggle(string id)
+        public void Toggle(string id)
         {
             if (!Expanded.Remove(id)) Expanded.Add(id);
             RebuildRows();
         }
 
-        internal void ExpandAll(bool value)
+        public void ExpandAll(bool value)
         {
             Expanded.Clear();
             ShowUnknown = value;
@@ -189,7 +189,7 @@ namespace July.AssetCheck
             .SelectMany(file => selectedOnly ? SelectionIssues(file) : file.VisibleIssues)
             .Select(issue => issue.ConfirmedFix()).Where(issue => issue != null).ToArray();
 
-        internal AssetCheckIssue[] AllFixable() => (_report?.Issues ?? new List<AssetCheckIssue>())
+        public AssetCheckIssue[] AllFixable() => (_report?.Issues ?? new List<AssetCheckIssue>())
             .Select(issue => issue.ConfirmedFix()).Where(issue => issue != null).ToArray();
 
         internal static string Subject(AssetCheckIssue issue)

@@ -35,8 +35,8 @@ namespace July.AssetCheck
         public string ReportLoadFailure { get; private set; }
         public string ReportSaveFailure => string.Join("；", _saveFailures.Values);
         public event Action Changed;
-        internal bool ConfigurationChanged => _file.HasExternalChanges;
-        internal string ProjectDirectory => _file.ProjectDirectory;
+        public bool ConfigurationChanged => _file.HasExternalChanges;
+        public string ProjectDirectory => _file.ProjectDirectory;
 
         public AssetCheckWorkspace(AssetCheckSettingsFile file)
         {
@@ -53,7 +53,7 @@ namespace July.AssetCheck
         public AssetCheckReport GetReport(AssetCheckKind kind) => _reports.TryGetValue(kind, out var report) ? report : null;
 
         // 共享工具在执行前从配置所有者取得有效设置，沿用检查任务的外部修改保护。
-        internal AssetCheckSettings ReadCurrentSettings()
+        public AssetCheckSettings ReadCurrentSettings()
         {
             _file.EnsureUnchanged();
             var next = Settings.Copy();
@@ -66,7 +66,7 @@ namespace July.AssetCheck
             return Settings;
         }
 
-        internal AssetCheckSettings ReadInspectionSettings()
+        public AssetCheckSettings ReadInspectionSettings()
         {
             _file.EnsureUnchanged();
             return Settings;
@@ -118,7 +118,7 @@ namespace July.AssetCheck
             Changed?.Invoke();
         }
 
-        internal void SetFoldersIgnored(string[] paths, bool ignored)
+        public void SetFoldersIgnored(string[] paths, bool ignored)
         {
             RequireIdle();
             // Project 窗口的选择属于输入边界，保存前先校验整批目录。

@@ -127,7 +127,7 @@ namespace July.AssetCheck
         public bool Cancelled { get; internal set; }
     }
 
-    internal interface IAssetCheckModule
+    public interface IAssetCheckModule
     {
         AssetCheckKind Kind { get; }
         string RulesFingerprint { get; }

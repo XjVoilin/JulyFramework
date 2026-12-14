@@ -7,14 +7,14 @@ using UnityEngine.UIElements;
 
 namespace July.AssetCheck
 {
-    internal sealed class AssetCheckResultsView : VisualElement
+    public sealed class AssetCheckResultsView : VisualElement
     {
         private sealed class RuleChoice
         {
             internal string Id, Name;
             public override string ToString() => Name;
         }
-        internal readonly AssetCheckResultsModel Model = new AssetCheckResultsModel();
+        public readonly AssetCheckResultsModel Model = new AssetCheckResultsModel();
         private readonly MultiColumnListView _list;
         private readonly VisualElement _controls;
         private readonly PopupField<RuleChoice> _filter;
@@ -27,7 +27,7 @@ namespace July.AssetCheck
         private readonly Action<AssetCheckFileRow, AssetCheckIssue> _readOnlyLocate;
         private bool _running, _hasReadOnlyData;
         private AssetCheckReport _report;
-        internal event Action SelectionChanged;
+        public event Action SelectionChanged;
         private bool CanModify => !_running && Model.CanModify;
         internal AssetCheckIssue[] AllFixes => Model.AllFixable();
         internal AssetCheckIssue[] SelectedFixes => Model.Fixable(true);
@@ -40,7 +40,7 @@ namespace July.AssetCheck
                 makeCell = MakeActions, bindCell = (cell, index) => BindActions(cell, Model.Rows[index]) });
         }
 
-        internal AssetCheckResultsView(Action<AssetCheckFileRow, AssetCheckIssue> locate) : this()
+        public AssetCheckResultsView(Action<AssetCheckFileRow, AssetCheckIssue> locate) : this()
         {
             _readOnlyLocate = locate;
             _list.columns["resource"].width = 250;
@@ -98,23 +98,23 @@ namespace July.AssetCheck
             Render();
         }
 
-        internal void BindFiles(object source, object category, int revision, AssetCheckFileData[] files, bool running)
+        public void BindFiles(object source, object category, int revision, AssetCheckFileData[] files, bool running)
         {
             _report = null; _hasReadOnlyData = source != null; _running = running;
             RefreshChoices(Model.BindFiles(source, category, revision, files));
             _controls.SetEnabled(true); Render();
         }
 
-        internal void Query(string search, string status) { Model.Query(search, status); Render(); }
+        public void Query(string search, string status) { Model.Query(search, status); Render(); }
 
-        internal void RestoreView(AssetCheckSort sort, bool descending, string rule, string[] expanded, bool showUnknown)
+        public void RestoreView(AssetCheckSort sort, bool descending, string rule, string[] expanded, bool showUnknown)
         {
             Model.Sort = sort; Model.Descending = descending; Model.Filter(rule);
             Model.Expanded.UnionWith(expanded); Model.ShowUnknown = showUnknown;
             RefreshChoices(true); Model.Rebuild(); Render();
         }
 
-        internal void RevealFile(string id)
+        public void RevealFile(string id)
         {
             Model.Filter(null); Model.ShowUnknown = true; Model.Expanded.Add(id);
             RefreshChoices(true); Model.RebuildRows(); Render();
@@ -122,7 +122,7 @@ namespace July.AssetCheck
         }
 
         // 已知扩展：由结果宿主提供关联信息，表格不认识AB或包图。
-        internal Column AddSizeColumn(Func<AssetCheckFileRow, string> caption)
+        public Column AddSizeColumn(Func<AssetCheckFileRow, string> caption)
         {
             var column = new Column { name = "size", title = "合计入包大小", width = 125, minWidth = 110 };
             column.makeHeader = () => { var header = MakeHeader("size", column.title, AssetCheckSort.Size); header.tooltip = "按完整统计的字节数排序；部分统计及未统计放在最后，问题随文件展开。"; return header; };
@@ -132,7 +132,7 @@ namespace July.AssetCheck
             return column;
         }
 
-        internal void AddRelatedColumn(string title, Func<AssetCheckFileRow, string> caption, Action<AssetCheckFileRow> open)
+        public void AddRelatedColumn(string title, Func<AssetCheckFileRow, string> caption, Action<AssetCheckFileRow> open)
         {
             _list.columns.Add(new Column { name = "related", title = title, width = 90, minWidth = 75,
                 makeCell = () => { var button = new Button { name = "related-resource" }; button.clicked += () => open((AssetCheckFileRow)button.userData); return button; },

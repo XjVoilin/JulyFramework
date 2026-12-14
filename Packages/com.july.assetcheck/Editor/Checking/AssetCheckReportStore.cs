@@ -108,13 +108,13 @@ namespace July.AssetCheck
     }
 
     [Serializable]
-    internal sealed class AssetCheckIssueSnapshot
+    public sealed class AssetCheckIssueSnapshot
     {
         public string assetPath, targetId, ruleId, resourceName, problem, actual, expected, localId, location, propertyPath;
         public bool canFix, hasProblem, unverified;
         public string[] targets, unverifiedTargets;
 
-        internal static AssetCheckIssueSnapshot Capture(AssetCheckIssue issue) => new AssetCheckIssueSnapshot
+        public static AssetCheckIssueSnapshot Capture(AssetCheckIssue issue) => new AssetCheckIssueSnapshot
         {
             assetPath = issue.AssetPath, targetId = issue.TargetId, ruleId = issue.RuleId,
             resourceName = issue.ResourceName, problem = issue.Problem, actual = issue.Actual, expected = issue.Expected,
@@ -123,7 +123,7 @@ namespace July.AssetCheck
             location = issue.Location, propertyPath = issue.PropertyPath, unverifiedTargets = issue.UnverifiedTargets.ToArray()
         };
 
-        internal AssetCheckIssue Restore(AssetCheckKind kind)
+        public AssetCheckIssue Restore(AssetCheckKind kind)
         {
             if (string.IsNullOrEmpty(ruleId) || resourceName == null || actual == null || expected == null || problem == null || targets == null ||
                 (!hasProblem && !unverified) || string.IsNullOrEmpty(targetId) ||

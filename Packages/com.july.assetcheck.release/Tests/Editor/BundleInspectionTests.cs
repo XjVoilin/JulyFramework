@@ -86,12 +86,12 @@ namespace July.AssetCheck.Tests
             var textureSettings = atlas.GetTextureSettings(); textureSettings.generateMipMaps = true; atlas.SetTextureSettings(textureSettings);
             var atlasPath = _root + "/atlas.spriteatlas"; AssetDatabase.CreateAsset(atlas, atlasPath);
             var standards = AssetCheckSettings.CreateDefault().CurrentStandards; standards.texture.requireUncompressedAtlasSources = false;
-            var module = new TextureCheckModule(); Assert.That(module.Check(sprite, standards).Any(i => i.RuleId == "texture.sprite-mipmaps"), Is.False);
+            var module = AssetCheckCatalog.Get(AssetCheckKind.Texture).CreateModule(); Assert.That(module.Check(sprite, standards).Any(i => i.RuleId == "texture.sprite-mipmaps"), Is.False);
             Assert.That(module.Check(atlasPath, standards).Any(i => i.RuleId == "atlas.mipmaps"), Is.True);
             standards.texture.allowAtlasMipMaps = true; Assert.That(module.Check(atlasPath, standards).Any(i => i.RuleId == "atlas.mipmaps"), Is.False);
             var mesh = new Mesh { vertices = new[] { Vector3.zero, Vector3.right, Vector3.up }, subMeshCount = 5 };
             for (var i = 0; i < 5; i++) mesh.SetTriangles(new[] { 0, 1, 2 }, i);
-            var meshPath = _root + "/mesh.asset"; AssetDatabase.CreateAsset(mesh, meshPath); var models = new ModelCheckModule();
+            var meshPath = _root + "/mesh.asset"; AssetDatabase.CreateAsset(mesh, meshPath); var models = AssetCheckCatalog.Get(AssetCheckKind.Model).CreateModule();
             Assert.That(models.Check(meshPath, standards).Single(i => i.RuleId == "model.mesh-submeshes").CanFix, Is.False);
             standards.model.maxSubMeshes = 5; Assert.That(models.Check(meshPath, standards).Any(i => i.RuleId == "model.mesh-submeshes"), Is.False);
         }
@@ -157,11 +157,11 @@ namespace July.AssetCheck.Tests
             var master = new SpriteAtlas(); var settings = master.GetTextureSettings(); settings.generateMipMaps = true; master.SetTextureSettings(settings);
             AssetDatabase.CreateAsset(master, _root + "/master.spriteatlas");
             var variant = new SpriteAtlas(); variant.SetIsVariant(true); variant.SetMasterAtlas(master); var path = _root + "/variant.spriteatlas"; AssetDatabase.CreateAsset(variant, path);
-            Assert.That(new TextureCheckModule().Check(path, AssetCheckSettings.CreateDefault().CurrentStandards).Any(i => i.RuleId == "atlas.mipmaps"), Is.True);
+            var textureModule = AssetCheckCatalog.Get(AssetCheckKind.Texture).CreateModule();
+            Assert.That(textureModule.Check(path, AssetCheckSettings.CreateDefault().CurrentStandards).Any(i => i.RuleId == "atlas.mipmaps"), Is.True);
             AssetDatabase.DeleteAsset(_root + "/master.spriteatlas");
-            var issues = new List<AssetCheckIssue>();
-            new TextureMipMapRule().Check(new TextureCheckContext(path, null, variant, new TextureStandards(), issues));
-            Assert.That(issues.Single().Unverified, Is.True);
+            var issues = textureModule.Check(path, AssetCheckSettings.CreateDefault().CurrentStandards);
+            Assert.That(issues.Single(i => i.RuleId == "atlas.mipmaps").Unverified, Is.True);
         }
     }
 }

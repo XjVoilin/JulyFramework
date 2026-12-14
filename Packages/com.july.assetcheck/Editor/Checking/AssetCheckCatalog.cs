@@ -7,19 +7,19 @@ namespace July.AssetCheck
 {
     internal delegate void AssetCheckForm(VisualElement parent, PlatformStandards standards, Action<Action<PlatformStandards>> edit);
 
-    internal sealed class AssetCheckRegistration
+    public sealed class AssetCheckRegistration
     {
-        internal readonly Func<IAssetCheckModule> CreateModule;
-        internal readonly string Name;
-        internal readonly string Notice;
-        internal readonly bool ProjectWide;
+        public readonly Func<IAssetCheckModule> CreateModule;
+        public readonly string Name;
+        public readonly string Notice;
+        public readonly bool ProjectWide;
         internal readonly bool FixAllSelectedIssues;
         internal readonly bool FitStandardsToContent;
         internal readonly int FixBatchSize;
         internal readonly Func<string, PlatformStandards, bool> IsAdditionalInput;
         private readonly Func<PlatformStandards, object> _standards;
         internal readonly AssetCheckForm Form;
-        internal readonly AssetCheckKind Kind;
+        public readonly AssetCheckKind Kind;
         internal string SelectedFixNotice => FixAllSelectedIssues
             ? "修改选中处理勾选文件的全部已确认问题，包括其他问题筛选项。"
             : "修改选中处理勾选文件中符合当前筛选的已确认问题。";
@@ -47,10 +47,10 @@ namespace July.AssetCheck
             (_standards(settings.CurrentStandards) is object value ? JsonUtility.ToJson(value) : string.Empty);
     }
 
-    internal static class AssetCheckCatalog
+    public static class AssetCheckCatalog
     {
         // 全量扫描与类型页签共用这一份显式注册的模块列表。
-        internal static readonly AssetCheckRegistration[] Entries =
+        public static readonly AssetCheckRegistration[] Entries =
         {
             TextureCheckModule.Registration,
             new AssetCheckRegistration(AssetCheckKind.Model, () => new ModelCheckModule(), "模型", "模型导入修改对整个文件、所有平台生效；独立 Mesh 仅检查面数。", s => s.model, ModelStandardsView.Build),
@@ -61,6 +61,6 @@ namespace July.AssetCheck
             new AssetCheckRegistration(AssetCheckKind.Project, () => new ProjectCheckModule(), "项目设置", "检查整个项目的目标平台配置，不受资源目录限制；修改沿用 Unity 设置或发布工具。", s => s.project, ProjectStandardsView.Build, true)
         };
 
-        internal static AssetCheckRegistration Get(AssetCheckKind kind) => Entries.Single(entry => entry.Kind == kind);
+        public static AssetCheckRegistration Get(AssetCheckKind kind) => Entries.Single(entry => entry.Kind == kind);
     }
 }
