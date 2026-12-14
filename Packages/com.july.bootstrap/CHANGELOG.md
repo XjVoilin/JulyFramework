@@ -2,6 +2,10 @@
 
 ## 未发布
 
+## 0.3.3 - 2026-12-14
+
+- BootArchStep 改用 `July.Platform.PlatformType` 枚举构造平台适配器，消除硬编码魔法数字；依赖 `com.july.platform` `0.5.7`。
+
 ## 0.3.2 - 2026-12-14
 
 - BootArchStep 将默认平台类型与登录类型解耦，改为 Default = 0、WeChat = 1、TikTok = 2（不再复用登录协议编号 1/3/4）；消费项目需同步平台枚举并由登录层自行映射登录类型。

@@ -1,5 +1,9 @@
 # 更新记录
 
+## 0.5.7 - 2026-12-14
+
+- 新增标准平台类型枚举 `PlatformType`（`Default = 0`、`WeChat = 1`、`TikTok = 2`），统一框架与业务项目的平台编号定义；保持 `IPlatformSystem.PlatformType` / `IPlatformAdapter.PlatformType` 为 `int` 以兼容扩展平台与现有调用方。
+
 ## 0.5.2 - 2026-10-25
 
 - Use JLogger across platform services and adapters, with explicit assembly and package dependencies.

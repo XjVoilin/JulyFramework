@@ -58,11 +58,11 @@ namespace July.Bootstrap
         private IPlatformAdapter CreatePlatformAdapter()
         {
 #if JULYGF_WX_MINIGAME
-            return new WeChatPlatformAdapter(1, _platform);
+            return new WeChatPlatformAdapter((int)PlatformType.WeChat, _platform);
 #elif JULYGF_DY_MINIGAME
-            return new TikTokPlatformAdapter(2, _platform);
+            return new TikTokPlatformAdapter((int)PlatformType.TikTok, _platform);
 #else
-            return new DefaultPlatformAdapter(0);
+            return new DefaultPlatformAdapter((int)PlatformType.Default);
 #endif
         }
     }
