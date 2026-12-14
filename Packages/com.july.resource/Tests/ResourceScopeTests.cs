@@ -399,4 +399,69 @@ namespace July.Resource.Tests
             return test().ToCoroutine();
         }
     }
+
+    [TestFixture]
+    public sealed class UnityResourceSystemRefCountTests
+    {
+        private sealed class DummyAsset : ScriptableObject { }
+
+        private sealed class TestableUnityResourceSystem : UnityResourceSystem
+        {
+            internal readonly List<UnityEngine.Object> UnloadedAssets = new();
+
+            internal ResourceHandle<T> Acquire<T>(T asset) where T : UnityEngine.Object
+                => CreateRefCountedHandle(asset);
+
+            protected override void UnloadAsset(UnityEngine.Object resource)
+                => UnloadedAssets.Add(resource);
+        }
+
+        private readonly List<UnityEngine.Object> _objects = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (var i = _objects.Count - 1; i >= 0; i--)
+            {
+                if (_objects[i] != null)
+                    UnityEngine.Object.DestroyImmediate(_objects[i]);
+            }
+            _objects.Clear();
+        }
+
+        [Test]
+        public void OverlappingHandlesOnlyUnloadWhenLastHandleDisposes()
+        {
+            var system = new TestableUnityResourceSystem();
+            var asset = ScriptableObject.CreateInstance<DummyAsset>();
+            _objects.Add(asset);
+
+            var handle1 = system.Acquire(asset);
+            var handle2 = system.Acquire(asset);
+
+            handle1.Dispose();
+            Assert.That(system.UnloadedAssets.Count, Is.EqualTo(0), "仍有活跃句柄时不应对同一资产执行 UnloadAsset");
+
+            // 重复释放同一句柄不应扣减其他句柄的引用计数
+            handle1.Dispose();
+            Assert.That(system.UnloadedAssets.Count, Is.EqualTo(0));
+
+            handle2.Dispose();
+            Assert.That(system.UnloadedAssets.Count, Is.EqualTo(1));
+            Assert.That(system.UnloadedAssets[0], Is.SameAs(asset));
+        }
+
+        [Test]
+        public void GameObjectHandlesNeverCallUnloadAsset()
+        {
+            var system = new TestableUnityResourceSystem();
+            var go = new GameObject("DummyPrefab");
+            _objects.Add(go);
+
+            var handle = system.Acquire(go);
+            handle.Dispose();
+
+            Assert.That(system.UnloadedAssets.Count, Is.EqualTo(0));
+        }
+    }
 }

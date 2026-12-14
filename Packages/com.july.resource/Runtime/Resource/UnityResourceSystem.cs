@@ -17,6 +17,14 @@ namespace July.Resource
     {
         private const string Name = nameof(UnityResourceSystem);
 
+        // Resources.LoadAsync 对同一路径返回同一资产实例；记录活跃句柄引用计数，归零时再卸载。
+        private readonly Dictionary<int, int> _assetRefCounts = new();
+
+        protected override void OnShutdown()
+        {
+            _assetRefCounts.Clear();
+        }
+
         #region Asset Loading
 
         public async UniTask<ResourceHandle<T>> LoadAssetAsync<T>(string fileName, CancellationToken ct = default)
@@ -48,11 +56,7 @@ namespace July.Resource
                     return null;
                 }
 
-                return new ResourceHandle<T>(resource, () =>
-                {
-                    if (!(resource is GameObject))
-                        Resources.UnloadAsset(resource);
-                });
+                return CreateRefCountedHandle(resource);
             }
             catch (OperationCanceledException)
             {
@@ -124,8 +128,8 @@ namespace July.Resource
             var resource = Resources.Load(path);
             if (resource != null)
             {
-                if (!(resource is GameObject))
-                    Resources.UnloadAsset(resource);
+                if (!(resource is GameObject) && !_assetRefCounts.ContainsKey(resource.GetInstanceID()))
+                    UnloadAsset(resource);
                 return true;
             }
 
@@ -255,6 +259,44 @@ namespace July.Resource
         #endregion
 
         #region Private Methods
+
+        protected ResourceHandle<T> CreateRefCountedHandle<T>(T resource) where T : UnityEngine.Object
+        {
+            if (resource == null)
+                throw new ArgumentNullException(nameof(resource));
+
+            if (!(resource is GameObject))
+            {
+                var id = resource.GetInstanceID();
+                _assetRefCounts[id] = _assetRefCounts.TryGetValue(id, out var count) ? count + 1 : 1;
+            }
+
+            return new ResourceHandle<T>(resource, () => ReleaseRefCountedAsset(resource));
+        }
+
+        private void ReleaseRefCountedAsset(UnityEngine.Object resource)
+        {
+            if (resource == null || resource is GameObject)
+                return;
+
+            var id = resource.GetInstanceID();
+            if (!_assetRefCounts.TryGetValue(id, out var count))
+                return;
+
+            if (count > 1)
+            {
+                _assetRefCounts[id] = count - 1;
+                return;
+            }
+
+            _assetRefCounts.Remove(id);
+            UnloadAsset(resource);
+        }
+
+        protected virtual void UnloadAsset(UnityEngine.Object resource)
+        {
+            Resources.UnloadAsset(resource);
+        }
 
         private string NormalizePath(string input)
         {

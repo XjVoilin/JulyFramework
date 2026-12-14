@@ -1,6 +1,6 @@
 {
     "name": "com.july.resource",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "displayName": "July Resource",
     "description": "July Resource package for the July Unity seed framework.",
     "unity": "2022.3",
