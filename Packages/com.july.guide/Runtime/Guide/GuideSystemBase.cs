@@ -34,10 +34,13 @@ namespace July.Guide
         protected sealed override UniTask OnInitializeAsync()
         {
             _store = GetStore<GuideStore>();
-            foreach (var guide in CreatePlans())
+            var initialPlans = CreatePlans();
+            if (initialPlans != null)
             {
-                if (guide == null || !_guides.TryAdd(guide.Id, guide))
-                    throw new InvalidOperationException("Guide definitions must be non-null and have unique ids.");
+                foreach (var guide in ValidatePlans(initialPlans))
+                {
+                    _guides.Add(guide.Id, guide);
+                }
             }
 
             OnGuideInitialized();
@@ -50,11 +53,63 @@ namespace July.Guide
         protected virtual void OnGuideInitialized() { }
 
         /// <summary>
-        /// 初始化时构造步骤和附带参数的开始条件。实际准入在 RunAsync 中评估。
+        /// 初始化时构造静态引导计划；若采用运行时动态挂载（<see cref="ReplacePlansAsync"/>），可保留默认空实现。
         /// </summary>
-        protected abstract IEnumerable<GuidePlan> CreatePlans();
+        protected virtual IEnumerable<GuidePlan> CreatePlans() => Array.Empty<GuidePlan>();
 
         protected abstract ProcedureBase CreateStepProcedure(GuideStepContext context);
+
+        /// <summary>
+        /// 停止当前引导（若有），再替换全部候选计划。退出场景或切换可插拔玩法作用域时使用；
+        /// 若传入计划存在空值或重复 ID，将立即抛异常且不中断当前引导。
+        /// </summary>
+        public async UniTask ReplacePlansAsync(IEnumerable<GuidePlan> plans)
+        {
+            if (_shuttingDown)
+                throw new InvalidOperationException("Cannot replace guide plans while shutting down.");
+            if (plans == null)
+                throw new ArgumentNullException(nameof(plans));
+
+            var validated = ValidatePlans(plans);
+            await StopAsync();
+            if (_shuttingDown)
+                throw new InvalidOperationException("Cannot replace guide plans while shutting down.");
+
+            _guides.Clear();
+            for (var i = 0; i < validated.Count; i++)
+            {
+                var guide = validated[i];
+                _guides.Add(guide.Id, guide);
+            }
+        }
+
+        /// <summary>
+        /// 停止当前引导（若有）并清空全部候选计划，释放 StartCondition 对场景/业务对象的闭包引用。
+        /// 不影响 GuideStore 中已持久化的完成/跳过记录。
+        /// </summary>
+        public async UniTask ClearPlansAsync()
+        {
+            if (IsRunning)
+            {
+                await StopAsync();
+            }
+
+            _guides.Clear();
+        }
+
+        private static List<GuidePlan> ValidatePlans(IEnumerable<GuidePlan> plans)
+        {
+            var result = new List<GuidePlan>();
+            var seen = new HashSet<int>();
+            foreach (var guide in plans)
+            {
+                if (guide == null || !seen.Add(guide.Id))
+                    throw new InvalidOperationException("Guide definitions must be non-null and have unique ids.");
+                result.Add(guide);
+            }
+
+            return result;
+        }
 
         /// <summary>
         /// 评估一次候选，执行优先级最高且满足条件的引导；返回 null 表示本次未启动引导。

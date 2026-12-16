@@ -50,6 +50,17 @@ namespace July.Guide
             MarkDirty();
         }
 
+        /// <summary>显式重放或调试操作；清空所有已完成与已跳过记录前先停止当前引导。</summary>
+        public void ResetAll()
+        {
+            if (_completed.Count == 0 && _skipped.Count == 0) return;
+            _completed.Clear();
+            _skipped.Clear();
+            Data.CompletedGuideIds.Clear();
+            Data.SkippedGuideIds.Clear();
+            MarkDirty();
+        }
+
         private static void Restore(List<int> source, HashSet<int> destination)
         {
             if (source == null) throw new InvalidOperationException("Guide saves must contain outcome lists.");

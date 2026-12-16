@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 
 namespace July.Guide
@@ -20,5 +21,9 @@ namespace July.Guide
         /// <summary>停止并等待引导清理；不回滚玩法，不保存内部步骤进度。</summary>
         UniTask StopAsync();
         UniTask<bool> SkipCurrentGuideAsync();
+        /// <summary>停止当前引导（若有），再替换为新的候选计划集合；不影响 GuideStore 已完成记录。</summary>
+        UniTask ReplacePlansAsync(IEnumerable<GuidePlan> plans);
+        /// <summary>停止当前引导（若有）并清空全部候选计划，释放对场景/业务对象的引用。</summary>
+        UniTask ClearPlansAsync();
     }
 }

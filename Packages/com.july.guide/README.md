@@ -12,6 +12,7 @@ JulyFramework 下的引导执行模块。只负责计划、开始条件、步骤
 - 项目在 CreatePlans 中构造带参数的 IGuideStartCondition。框架调用 CanStart()，由条件读取当前业务状态。
 - GuideStep 包含 Id、Type、ParamId，项目在 Procedure 执行位置读取具体参数。
 - 计划要求有效的开始条件，初始化拒绝重复计划。配置解析和条件参数校验由项目负责。
+- 0.4.4 起支持可插拔玩法作用域的动态计划替换：`ReplacePlansAsync(plans)` 会先校验新计划并等待 `StopAsync()` 完成后替换候选集；退局/卸载场景前调用 `ClearPlansAsync()` 停止当前引导并释放 `StartCondition` 闭包引用，不影响 `GuideStore` 持久记录。`GuideStore.ResetAll()` 支持一键清空全部引导记录用于 GM 调试。
 
 ## 执行合同
 
