@@ -28,7 +28,6 @@ namespace July.UI
         private Camera _uiCamera;
         private Transform _stagingRoot;
         private readonly Dictionary<UILayer, Transform> _layerTransforms = new();
-        private readonly Dictionary<UILayer, Transform> _safeAreaRoots = new();
 
         private IInputGate _inputGate;
         private JulyStandaloneInputModule _inputModule;
@@ -42,15 +41,12 @@ namespace July.UI
             return CreateLayerRoot(layer);
         }
 
-        private Transform GetSafeAreaRoot(UILayer layer)
+        private static GameObject CreateSafeAreaHost(Transform layerTransform)
         {
-            if (_safeAreaRoots.TryGetValue(layer, out var t))
-                return t;
-
-            var layerTransform = GetLayer(layer);
             if (layerTransform == null) return null;
 
-            var safeAreaGo = new GameObject("SafeArea");
+            var safeAreaGo = new GameObject("SafeAreaHost");
+            safeAreaGo.layer = layerTransform.gameObject.layer;
             safeAreaGo.transform.SetParent(layerTransform, false);
             var safeRect = safeAreaGo.AddComponent<RectTransform>();
             safeRect.anchorMin = Vector2.zero;
@@ -58,9 +54,16 @@ namespace July.UI
             safeRect.offsetMin = Vector2.zero;
             safeRect.offsetMax = Vector2.zero;
             safeAreaGo.AddComponent<SafeAreaAdapter>();
+            return safeAreaGo;
+        }
 
-            _safeAreaRoots[layer] = safeAreaGo.transform;
-            return safeAreaGo.transform;
+        private static void StretchFullScreen(RectTransform windowRect)
+        {
+            if (windowRect == null) return;
+            windowRect.anchorMin = Vector2.zero;
+            windowRect.anchorMax = Vector2.one;
+            windowRect.offsetMin = Vector2.zero;
+            windowRect.offsetMax = Vector2.zero;
         }
 
         private Transform CreateLayerRoot(UILayer layer)
@@ -79,7 +82,18 @@ namespace July.UI
             var scaler = layerGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = (Vector2)_uiConfig.DesignResolution;
-            scaler.matchWidthOrHeight = _uiConfig.ScreenMatchMode;
+            var sw = Screen.width;
+            var sh = Screen.height;
+            if (sw > 0 && sh > 0 && scaler.referenceResolution.x > 0 && scaler.referenceResolution.y > 0)
+            {
+                var screenAspect = (float)sw / sh;
+                var designAspect = scaler.referenceResolution.x / scaler.referenceResolution.y;
+                scaler.matchWidthOrHeight = screenAspect > designAspect ? 1f : 0f;
+            }
+            else
+            {
+                scaler.matchWidthOrHeight = _uiConfig.ScreenMatchMode;
+            }
 
             layerGo.AddComponent<GraphicRaycaster>();
 
@@ -185,7 +199,6 @@ namespace July.UI
             _uiCamera = null;
             _stagingRoot = null;
             _layerTransforms.Clear();
-            _safeAreaRoots.Clear();
         }
 
         #endregion
@@ -354,14 +367,26 @@ namespace July.UI
                     canvasGroup = go.AddComponent<CanvasGroup>();
                 session.SetView(view, canvasGroup);
 
-                var parentTransform = GetSafeAreaRoot(options.Layer);
-                go.transform.SetParent(parentTransform, false);
-
+                var layerTransform = GetLayer(options.Layer);
+                Transform layerChild;
                 if (options.IgnoreSafeArea)
-                    ExpandToFullScreen(go.GetComponent<RectTransform>());
+                {
+                    go.transform.SetParent(layerTransform, false);
+                    StretchFullScreen(go.GetComponent<RectTransform>());
+                    layerChild = go.transform;
+                }
+                else
+                {
+                    var safeHost = CreateSafeAreaHost(layerTransform);
+                    session.HostRoot = safeHost;
+                    go.transform.SetParent(safeHost.transform, false);
+                    layerChild = safeHost.transform;
+                }
 
                 if (options.ShowMask)
-                    RequestMask(session, parentTransform, options.ClickMaskToClose, go.transform);
+                    RequestMask(session, layerTransform, options.ClickMaskToClose, layerChild);
+
+                Canvas.ForceUpdateCanvases();
 
                 if (canvasGroup != null)
                 {
@@ -594,6 +619,11 @@ namespace July.UI
 
             if (session.GameObject != null)
                 Object.Destroy(session.GameObject);
+            if (session.HostRoot != null)
+            {
+                Object.Destroy(session.HostRoot);
+                session.HostRoot = null;
+            }
 
             if (_windows.TryGetValue(session.WindowId, out var current)
                 && ReferenceEquals(current, session))
@@ -607,26 +637,6 @@ namespace July.UI
             session.CompleteClosed();
             if (publishClose)
                 _sequencer?.OnWindowClosed(session.WindowId);
-        }
-
-        private static void ExpandToFullScreen(RectTransform windowRect)
-        {
-            if (windowRect == null) return;
-
-            var safeAreaRect = windowRect.parent as RectTransform;
-            if (safeAreaRect == null) return;
-
-            var sMin = safeAreaRect.anchorMin;
-            var sMax = safeAreaRect.anchorMax;
-
-            float safeW = sMax.x - sMin.x;
-            float safeH = sMax.y - sMin.y;
-            if (safeW <= 0 || safeH <= 0) return;
-
-            windowRect.anchorMin = new Vector2(-sMin.x / safeW, -sMin.y / safeH);
-            windowRect.anchorMax = new Vector2((1f - sMin.x) / safeW, (1f - sMin.y) / safeH);
-            windowRect.offsetMin = Vector2.zero;
-            windowRect.offsetMax = Vector2.zero;
         }
 
         private static IUIAnimationStrategy GetAnimationStrategy(UIAnimationType type)

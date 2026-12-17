@@ -35,6 +35,7 @@ namespace July.UI
         internal bool WasOpened { get; private set; }
         internal UIView View { get; private set; }
         internal GameObject GameObject { get; private set; }
+        internal GameObject HostRoot { get; set; }
         internal CanvasGroup CanvasGroup { get; private set; }
         internal GameObject Mask { get; set; }
         internal IDisposable GameplayInputBlock { get; set; }

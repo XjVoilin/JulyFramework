@@ -358,6 +358,63 @@ namespace July.UI.Tests
                 await _ui.CloseAsync(view);
             });
 
+        [UnityTest]
+        public IEnumerator IgnoreSafeArea_MountsDirectlyUnderLayerRoot_AndPreservesMixedSiblingOrder()
+            => Run(async () =>
+            {
+                _resources.ReleaseLoads();
+
+                var opt1 = new UIOpenOptions
+                {
+                    WindowIdentifier = new WindowIdentifier(WindowId + 10, "NormalFirst"),
+                    Layer = UILayer.Popup,
+                    IgnoreSafeArea = false,
+                    OpenAnimationType = UIAnimationType.None,
+                    CloseAnimationType = UIAnimationType.None,
+                };
+                var opt2 = new UIOpenOptions
+                {
+                    WindowIdentifier = new WindowIdentifier(WindowId + 11, "FullScreenMiddle"),
+                    Layer = UILayer.Popup,
+                    IgnoreSafeArea = true,
+                    OpenAnimationType = UIAnimationType.None,
+                    CloseAnimationType = UIAnimationType.None,
+                };
+                var opt3 = new UIOpenOptions
+                {
+                    WindowIdentifier = new WindowIdentifier(WindowId + 12, "NormalLast"),
+                    Layer = UILayer.Popup,
+                    IgnoreSafeArea = false,
+                    OpenAnimationType = UIAnimationType.None,
+                    CloseAnimationType = UIAnimationType.None,
+                };
+
+                var v1 = await _ui.OpenAsync(opt1);
+                var v2 = await _ui.OpenAsync(opt2);
+                var v3 = await _ui.OpenAsync(opt3);
+
+                Assert.That(v2.GetComponentInParent<SafeAreaAdapter>(), Is.Null,
+                    "IgnoreSafeArea=true windows must not have a SafeAreaAdapter ancestor.");
+                var v2Rt = v2.GetComponent<RectTransform>();
+                Assert.That(v2Rt.anchorMin, Is.EqualTo(Vector2.zero));
+                Assert.That(v2Rt.anchorMax, Is.EqualTo(Vector2.one));
+
+                var host1 = v1.transform.parent;
+                var host3 = v3.transform.parent;
+                Assert.That(host1.GetComponent<SafeAreaAdapter>(), Is.Not.Null);
+                Assert.That(host3.GetComponent<SafeAreaAdapter>(), Is.Not.Null);
+                Assert.That(host1.parent, Is.EqualTo(v2.transform.parent));
+                Assert.That(host1.GetSiblingIndex(), Is.LessThan(v2.transform.GetSiblingIndex()));
+                Assert.That(v2.transform.GetSiblingIndex(), Is.LessThan(host3.GetSiblingIndex()));
+
+                await _ui.CloseAsync(v1);
+                await _ui.CloseAsync(v2);
+                await _ui.CloseAsync(v3);
+                await UniTask.Yield();
+                Assert.That(host1 == null, Is.True, "SafeAreaHost wrapper must be destroyed on window close.");
+                Assert.That(host3 == null, Is.True, "SafeAreaHost wrapper must be destroyed on window close.");
+            });
+
         private static UIOpenOptions CreateOptions() => new()
         {
             WindowIdentifier = new WindowIdentifier(WindowId, "LifecycleTestWindow"),
