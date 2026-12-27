@@ -1,0 +1,21 @@
+{
+  "name": "July.Platform.Web.Runtime",
+  "rootNamespace": "July.Platform.Web",
+  "references": [
+    "July.Arch",
+    "July.Audio",
+    "July.Events",
+    "July.Logging",
+    "July.Platform",
+    "UniTask"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
