@@ -1,6 +1,6 @@
 {
   "name": "com.july.platform.web",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "July Platform Web Portals",
   "description": "Overseas WebGL game portal abstraction (Yandex Games, CrazyGames, Poki, itch.io, Mock) with ad cooldown, reentrancy lock, timeout guard, platform muteAudio & pause events, and automatic audio/time suspension.",
   "unity": "2022.3",
